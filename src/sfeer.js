@@ -16,7 +16,7 @@ export class Sfeer {
     const zet = this.spel.zetLamp.bind(this.spel); this.spel.zetLamp = (r, n, stil, meteen, p) => { if (n && this.kapot.has(r)) { if (!stil) { this.player.audio?.knop(p || null); this.net.melding('Die lamp doet het niet meer', 1.5); } return; } return zet(r, n, stil, meteen, p); }; this.zetLamp = zet;
   }
   begin(nr) {
-    const L = this.L = level(nr); for (const d of this.decor) { d.removeFromParent(); d.material.dispose(); } this.decor = []; for (const p of this.poppen) p.weg(); this.poppen = [];
+    const L = this.L = this.opd.verhaal?.sfeer || level(nr); for (const d of this.decor) { d.removeFromParent(); d.material.dispose(); } this.decor = []; for (const p of this.poppen) p.weg(); this.poppen = [];
     const oud = this.kapot; this.kapot = new Set(L.donker); for (const r of oud) if (!this.kapot.has(r) && this.basis?.[r]) this.zetLamp(r, 1, true, true); this.basis ??= Object.fromEntries(Object.entries(this.world.lampen).map(([r, l]) => [r, l.vast])); for (const r of this.kapot) if (this.world.lampen[r]) this.zetLamp(r, 0, true, true);
     const mis = window.spel.mis, zaad = mis?.zaad || .5; let z = Math.abs(zaad * 2147483646 | 0) + 5; const rnd = () => (z = z * 16807 % 2147483647) / 2147483647;
     const vlak = (g, m, kamer, p) => { const q = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, ...m })); this.world.groups[kamer].add(q); q.userData.p = p; this.decor.push(q); return q; };
@@ -27,12 +27,12 @@ export class Sfeer {
     this.lt = 0;
   }
   update(dt) {
-    const O = this.opd, R = this.fx, c = this.camera.position; this.t += dt; const k = O.nr + ':' + (window.spel.mis?.zaad || 0) + ':' + O.tel; if (O.nr && O.fase !== 'wacht' && k !== this.sleutel) { this.sleutel = k; this.begin(O.nr); } if (!this.sleutel) return; const L = this.L;
+    const O = this.opd, R = this.fx, c = this.camera.position; this.t += dt; const k = (O.verhaal ? 'v' + O.verhaal.h : '') + O.nr + ':' + (window.spel.mis?.zaad || 0) + ':' + O.tel; if (O.nr && O.fase !== 'wacht' && k !== this.sleutel) { this.sleutel = k; this.begin(O.nr); } if (!this.sleutel) return; const L = this.L;
     // decor krijgt het licht van de plek waar het hangt; paspoppen alleen tekenen als hun kamer in beeld kan zijn
     if ((this.lt -= dt) < 0) { this.lt = .35; const h = (p, k) => k.color.setScalar(.03 + (window.spel.mis?.helder(p.x, p.y, p.z) || 0) * .62); for (const d of this.decor) if (d.parent.visible && d.userData.p.distanceTo(c) < 12) h(d.userData.p, d.material); for (const p of this.poppen) { p.root.visible = this.world.groups[p.kamer].visible; if (p.root.visible) p.licht(); } }
     if (this.tint) { const T = this.tint, a = 1 - Math.exp(-dt * .8), n = L.tint; T.x += (n[0] - T.x) * a; T.y += (n[1] - T.y) * a; T.z += (n[2] - T.z) * a; }
     if (L.onrust && Math.random() < dt * L.onrust * .05) this.spel.flikker = Math.max(this.spel.flikker || 0, this.spel.t + .25 + Math.random() * .9);
-    if (L.mist && Math.random() < dt * L.mist * 9) { const a = Math.random() * 6.283, d = 1.2 + Math.random() * 3.6, p = V(c.x + Math.cos(a) * d, this.player.pos.y + .12 + Math.random() * .5, c.z + Math.sin(a) * d); if (roomAt(p.x, p.y + .3, p.z) === roomAt(c.x, c.y, c.z)) R.pluim(p, 1, { kleur: [.5, .53, .58, .05 + L.mist * .06], snel: .12, leven: 6, grootte: .5, groei: .15 }); }
+    if (L.mist && Math.random() < dt * L.mist * 9) { const a = Math.random() * 6.283, d = 2 + Math.random() * 3.4, p = V(c.x + Math.cos(a) * d, this.player.pos.y + .12 + Math.random() * .5, c.z + Math.sin(a) * d); if (roomAt(p.x, p.y + .3, p.z) === roomAt(c.x, c.y, c.z)) { const h = .05 + Math.min(1, window.spel.mis?.helder(p.x, p.y, p.z) || 0) * .5; /* mist geeft zelf geen licht */ R.pluim(p, 1, { kleur: [h, h * 1.06, h * 1.15, .02 + L.mist * .025], snel: .12, leven: 6, grootte: .85, groei: .25 }); } }
     // rode randen: pijn, uitgeschakeld, of een monster dat vlak bij je is en op je jaagt
     O.pijn = Math.max(0, (O.pijn || 0) - dt * .8); let gevaar = 0; if (!O.buitenIk) for (const s of this.mon.st || []) if ([2, 8, 9, 10].includes(s.modus)) { const d = s.pos.distanceTo(this.player.pos); if (d < 5) gevaar = Math.max(gevaar, (1 - d / 5) * (.35 + Math.sin(this.t * 7) * .1)); } const rood = Math.min(1, Math.max(O.pijn, gevaar, this.player.neer ? .8 : 0)); if (this.U) { this.U.rood.value += (rood - this.U.rood.value) * (1 - Math.exp(-dt * 6)); const wit = O.buitenIk ? 1 : 0; this.U.wit.value += (wit - this.U.wit.value) * (1 - Math.exp(-dt * (wit ? .9 : 4))); }
   }

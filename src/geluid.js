@@ -92,6 +92,10 @@ export class Geluid {
   // ---- spin, geesten en de missies ----
   spinTik(p, k = 1) { const u = this.plek(p, .4), t = this.c.currentTime; for (let i = 0; i < 4; i++) this.ruis(u, t + i * .035 + Math.random() * .015, .012, 4200, 2600, .1 * k, { type: 'bandpass', q: 6, aan: .001 }); }
   spinSis(p) { const u = this.plek(p, .8), t = this.c.currentTime; this.ruis(u, t, .9, 5200, 3000, .4, { type: 'highpass', q: .7, aan: .02 }); for (let i = 0; i < 12; i++) this.ruis(u, t + i * .05, .02, 2500, 1600, .25, { type: 'bandpass', q: 7, aan: .001 }); }
+  // telefoon die trilt; een schrikklap; geklop op een deur
+  tril(p) { const u = this.plek(p, .15), t = this.c.currentTime; for (const d of [0, .9, 1.8]) { this.toon(u, t + d, .55, 158, 154, .22, 'square', .01); this.toon(u, t + d, .55, 79, 77, .3, 'triangle', .01); } }
+  schrik(p) { const u = this.plek(p, 1.5), t = this.c.currentTime; this.toon(u, t, 1.7, 58, 24, .9, 'sine', .002); this.ruis(u, t, .3, 900, 120, .8, { aan: .002 }); for (const f of [622, 659, 698, 740, 1245, 1319]) this.toon(u, t + Math.random() * .03, 1.5, f, f * .94, .07, 'sawtooth', .004); }
+  klop(p, n = 3) { for (let i = 0; i < n; i++) setTimeout(() => this.klap(p, .75, 'hout', 9), i * 430); }
   fluister(p) { const u = this.plek(p, 1.2), t = this.c.currentTime; for (let i = 0; i < 7; i++) { const d = i * .22 + Math.random() * .12, f = 900 + Math.random() * 1400; this.ruis(u, t + d, .18 + Math.random() * .15, f, f * 1.4, .13, { type: 'bandpass', q: 5, aan: .05 }); } }
   geestKrijs(p) { const u = this.plek(p, 1.6), t = this.c.currentTime; for (const [f, v] of [[620, .14], [930, .1], [1480, .06]]) { this.toon(u, t, 1.4, f * 1.6, f * .55, v, 'sawtooth', .02); this.toon(u, t + .05, 1.2, f * 1.62, f * .6, v * .6, 'sine', .03); } this.ruis(u, t, 1.3, 4500, 700, .35, { type: 'bandpass', q: 1.5, aan: .03 }); }
   stroomUit() { const u = this.plek(null, .8), t = this.c.currentTime; this.toon(u, t, 2.4, 100, 22, .45, 'sawtooth', .01); this.toon(u, t, 2, 50, 18, .5, 'sine', .01); this.ruis(u, t, .15, 3000, 800, .5, { aan: .001 }); this.ruis(u, t + .3, .1, 2500, 600, .3, { aan: .001 }); }

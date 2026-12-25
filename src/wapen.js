@@ -121,10 +121,10 @@ export class Wapens {
   lijst() { return [...this.vrij].filter(i => WAPENS[i] && this.rest(i) > 0).sort((a, b) => a - b); } // wat je hebt, in vaste volgorde: cijfer 1 is het eerste
   kies(n) { if (n === this.keus || !this.mag(n)) return; this.keus = n; this.wissel = 1; this.anim = null; this.player.audio?.pak(null); this.toon(); }
   volgende(r = 1) { for (let i = 1; i <= WAPENS.length; i++) { const n = (this.keus + r * i + WAPENS.length * 9) % WAPENS.length; if (this.mag(n)) return this.kies(n); } }
-  toon() { if (!this.vrij.has(this.keus)) this.keus = 0; const w = WAPENS[this.keus]; if (this.el) this.el.textContent = `${w.naam}` + (w.slijt ? `  ·  nog ${this.rest(this.keus)} keer` : '') + '  ·  Q' + (this.vrij.size > 1 ? `  ·  wapen ${this.lijst().indexOf(this.keus) + 1} van ${this.vrij.size}` : ''); }
+  toon() { if (!this.vrij.has(this.keus)) this.keus = 0; const w = WAPENS[this.keus]; if (this.el) this.el.textContent = !this.vrij.size ? '' : `${w.naam}` + (w.slijt ? `  ·  nog ${this.rest(this.keus)} keer` : '') + '  ·  Q' + (this.vrij.size > 1 ? `  ·  wapen ${this.lijst().indexOf(this.keus) + 1} van ${this.vrij.size}` : ''); }
   // ---- wat de server zegt: welke wapens vrij zijn, en welke er ergens in huis liggen ----
   neem(m) {
-    if (m.t === 'ronde') this.op.clear(); const oud = this.vrij.size; if (Array.isArray(m.wapens ?? m.w)) this.vrij = new Set(m.wapens ?? m.w); if (m.nieuw !== undefined && WAPENS[m.nieuw]) { const w = WAPENS[m.nieuw]; this.net.melding(`${m.wieId === this.net.id ? 'Je hebt nu' : m.wie + ' heeft nu'} een ${lager(w)}. Iedereen kan het kiezen met ${this.lijst().indexOf(m.nieuw) + 1} of het muiswiel.`, 4); this.player.audio?.kassa?.(null); if (m.wieId === this.net.id) this.kies(m.nieuw); }
+    if (m.t === 'ronde') this.op.clear(); const oud = this.vrij.size; if (Array.isArray(m.wapens ?? m.w)) this.vrij = new Set(m.wapens ?? m.w); if (m.nieuw !== undefined && WAPENS[m.nieuw]) { const w = WAPENS[m.nieuw]; this.net.melding(`${m.wieId === this.net.id ? 'Je hebt nu' : m.wie + ' heeft nu'} een ${lager(w)}. ${this.opd.verhaal ? '' : `Iedereen kan het kiezen met ${this.lijst().indexOf(m.nieuw) + 1} of het muiswiel.`}`, 4); this.player.audio?.kassa?.(null); if (m.wieId === this.net.id) this.kies(m.nieuw); }
     const L = m.pk ?? m.pickups; if (Array.isArray(L)) { const ids = new Set(L.map(x => x.pid)); for (const [pid, k] of this.pk) if (!ids.has(pid)) { k.model.weg(); k.el.remove(); this.punten?.weg(k.punt); this.pk.delete(pid); } for (const x of L) if (!this.pk.has(x.pid)) this.legNeer(x, m.t === 'wapens' && m.erbij === x.pid); }
     if (this.vrij.size !== oud || !this.mag(this.keus)) this.toon(); else this.toon(); if (Array.isArray(L) && this.opd.fase !== 'wacht') setTimeout(() => this.opd.toon(), 0);
   }
@@ -142,7 +142,7 @@ export class Wapens {
   // ---- elk beeld ----
   update(dt) {
     this.t += dt; this.klaar -= dt; this.wissel = Math.max(0, this.wissel - dt * 3.5); const c = this.camera, P = this.player, w = WAPENS[this.keus], m = this.hand[this.keus];
-    for (const [i, h] of this.hand.entries()) h.mesh.visible = i === this.keus && !P.neer && !P.toeschouwer && !this.spel.vast && !P.zit;
+    for (const [i, h] of this.hand.entries()) h.mesh.visible = i === this.keus && this.vrij.has(i) && !P.neer && !P.toeschouwer && !this.spel.vast && !P.zit;
     for (const k of this.pk.values()) if ((k.glans -= dt) < 0) { k.glans = .35 + Math.random() * .4; if (k.p.distanceTo(c.position) < 12) this.fx.vonken(V(k.p.x + (Math.random() - .5) * .4, k.p.y + .08, k.p.z + (Math.random() - .5) * .4), 2, { kleur: [1.8, 1.3, .55], snel: .22, leven: 1.6, grootte: .008, zwaar: -.05 }); }
     this.kaartjes();
     this.updateDraden(dt);

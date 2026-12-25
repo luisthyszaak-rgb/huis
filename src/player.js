@@ -37,7 +37,7 @@ export class Player {
   gaZitten(p) { this.zit = p; this.draai = 1.2; this.vel.set(0, 0, 0); this.zitVan = this.pos.clone(); this.zitYaw0 = this.yaw; }
   staOp() { if (!this.zit) return; const z = this.zit; this.zit = null; const c = [z.op, this.zitVan]; for (let r = .5; r < 1.4; r += .15) for (let i = 0; i < 16; i++) { const a = z.yaw + Math.PI + (i & 1 ? 1 : -1) * (i + 1 >> 1) * .39; c.push(new THREE.Vector3(z.x + Math.sin(a) * r, z.vloer, z.z + Math.cos(a) * r)); } for (const p of c) { if (!p) continue; const h = this.free(p.x, p.z, z.vloer); if (h !== null) { this.pos.set(p.x, h, p.z); return; } } this.pos.copy(this.zitVan); }
   update(dt) {
-    const k = this.keys, has = (...c) => c.some(x => k.has(x)), on = this.locked; let f = 0, s = 0;
+    const k = this.keys, has = (...c) => c.some(x => k.has(x)), on = this.locked && !this.bevroren; let f = 0, s = 0;
     if (on) { f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown'); s = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft'); if (this.stick && !f && !s) { f = this.stick.f; s = this.stick.s; } } // stick: telefoon
     if (this.zit && this.zitT > .85 && (f || s)) this.staOp();
     this.zitT += ((this.zit ? 1 : 0) - this.zitT) * (1 - Math.exp(-dt * 4.5)); if (!this.zit && this.zitT < .004) this.zitT = 0; if (this.omver > 0) this.omver -= dt; if (this.zit || this.neer || this.toeschouwer || this.omver > 0) f = s = 0;

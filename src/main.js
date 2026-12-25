@@ -18,6 +18,8 @@ import { Punten } from './punt.js';
 import { Sfeer } from './sfeer.js';
 import { Toekijk } from './toekijk.js';
 import { telefoon, MOBIEL } from './touch.js';
+import { Verhaal } from './verhaal.js';
+import { laadscherm } from './laden.js';
 
 const q = new URLSearchParams(location.search), $ = id => document.getElementById(id), TEST = q.has('shots') || q.has('test') || q.has('e2e');
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
@@ -25,7 +27,7 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, pow
 $('c').addEventListener('webglcontextlost', () => { if (TEST) return; document.exitPointerLock?.(); const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-content:center;gap:1rem;text-align:center;background:#12110f;color:#efeae1;padding:1.5rem'; d.innerHTML = '<p style="margin:0;max-width:26rem">Het beeld viel weg: je toestel had te weinig grafisch geheugen. Sluit andere vensters en laad het spel opnieuw. Je level is bewaard.</p>'; const b = document.createElement('button'); b.textContent = 'Opnieuw laden'; b.onclick = () => location.reload(); d.append(b); document.body.append(d); });
 renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.info.autoReset = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, 1, .04, 100), post = new Post(renderer);
-const msg = t => { $('msg').textContent = t; if (TEST) (window.laadlog ??= []).push([performance.now() | 0, t]); };
+const laad = laadscherm(MOBIEL), msg = t => { laad.zet(t); (window.laadlog ??= []).push([performance.now() | 0, t]); };
 let scale = MOBIEL ? .5 : .7, expo = 1, dbg = 0, dbgY = 1.1, now = { r: 'HAL', n: 0, zie: new Set() };
 function resize(w = innerWidth, h = innerHeight) { const dpr = Math.min(devicePixelRatio, 1.5) * scale, W = Math.max(2, Math.round(w * dpr)), H = Math.max(2, Math.round(h * dpr)); renderer.setPixelRatio(1); renderer.setSize(W, H, false); post.size(W, H); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 
@@ -33,7 +35,7 @@ try {
   const world = await buildWorld(scene, renderer, msg);
   msg('Robots bouwen'); const body = await buildBody(scene, world, 0);
   const player = new Player(camera, $('c'), world.house.colliders);
-  msg('Deuren en voorwerpen klaarzetten'); const spel = await Spel.maak(scene, world, player, camera, renderer); let net = null, mon = null, wap = null, mis = null, mee = null, pnt = null, fx = null, sfeer = null; const pop = []; // pop = robots op testfoto's
+  msg('Deuren en voorwerpen klaarzetten'); const spel = await Spel.maak(scene, world, player, camera, renderer); let net = null, mon = null, wap = null, mis = null, mee = null, vh = null, pnt = null, fx = null, sfeer = null; const pop = []; // pop = robots op testfoto's
   for (const m of world.mirrors) { // hoofd is alleen in de spiegel zichtbaar; spiegels spiegelen elkaar niet
     const f = m.onBeforeRender, K = m.userData.room; m.onBeforeRender = (r, s, c) => {
       if (c !== camera) return; const far = m.position.distanceTo(c.position) > 2.5; if (far && now.n % 3) return; // ver weg: minder vaak verversen
@@ -50,7 +52,7 @@ try {
   function frame(dt, t) {
     mee?.voor(dt); player.update(dt); mee?.camera_(dt); spel.update(dt, t); const [hp, hr] = spel.handPunt(); body.update(dt, player, hp, hr || undefined); body.light();
     if (dbg) { const a = player.bodyYaw; camera.position.set(player.pos.x - Math.sin(a) * dbg, player.pos.y + dbgY, player.pos.z - Math.cos(a) * dbg); camera.lookAt(body.root.position.x, player.pos.y + dbgY - .1, body.root.position.z); body.head(true); }
-    camera.updateMatrixWorld(); const r = roomAt(camera.position.x, camera.position.y, camera.position.z); now = { r, n: now.n + 1, zie: zichtbaar(camera, r, world.openheid) }; world.toon(k => now.zie.has(k)); buiten(dt, r); spel.licht(now.zie); net?.update(dt, now.zie); mon?.update(dt, now.zie); pnt?.update(dt); mis?.update(dt); wap?.update(dt); fx?.update(dt); sfeer?.update(dt); for (const b of pop) { b.r.praat = b.praat; b.r.pose(dt, b); b.r.licht(b.pos.y); }
+    camera.updateMatrixWorld(); const r = roomAt(camera.position.x, camera.position.y, camera.position.z); now = { r, n: now.n + 1, zie: zichtbaar(camera, r, world.openheid) }; world.toon(k => now.zie.has(k)); buiten(dt, r); spel.licht(now.zie); net?.update(dt, now.zie); vh?.update(dt); if (!vh?.pauze) mon?.update(dt, now.zie); pnt?.update(dt); if (!vh?.pauze) mis?.update(dt); wap?.update(dt); fx?.update(dt); sfeer?.update(dt); for (const b of pop) { b.r.praat = b.praat; b.r.pose(dt, b); b.r.licht(b.pos.y); }
     const e = exposure(); expo += (e - expo) * (dt > .5 ? 1 : 1 - Math.exp(-dt * (e < expo ? 2.6 : .9))); renderer.info.reset(); if (world.maanramen.has(r) || r === 'TUIN') body.shadow(renderer); post.render(scene, camera, expo, t); mee?.na();
   }
 
@@ -70,11 +72,11 @@ try {
     const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); log += x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; await fetch('/save/shots/done.txt', { method: 'POST', body: log });
   } else {
     resize(); addEventListener('resize', () => resize()); window.spel = { player, world, renderer, body, camera, spel, frame, get nu() { return now; }, get schaal() { return scale; } };
-    msg('Beeld klaarzetten'); await renderer.compileAsync?.(scene, camera); frame(1, 0); window.spel.vrij = ruimOp(renderer, scene); $('load').classList.add('klaar'); $('start').classList.add('zichtbaar');
+    msg('Beeld klaarzetten'); await renderer.compileAsync?.(scene, camera); frame(1, 0); window.spel.vrij = ruimOp(renderer, scene); laad.klaar(); $('start').classList.add('zichtbaar');
     const meld = t => { try { if ((meld.n = (meld.n || 0) + 1) <= 20) net?.stuur({ t: 'fout', m: String(t).slice(0, 1500) }); } catch { } }; addEventListener('error', e => meld((e.error?.stack || e.message) + ' @' + e.filename + ':' + e.lineno)); addEventListener('unhandledrejection', e => meld('belofte: ' + (e.reason?.stack || e.reason)));
-    net = window.spel.net = new Net({ scene, world, player, spel, body, camera }); spel.thuis(); const opd = new Opdracht({ scene, world, player, spel, net, camera }); fx = new FX(scene, camera, renderer); pnt = new Punten({ spel, opd, player, camera }); mon = window.spel.mon = new Monsters({ scene, world, player, spel, net, opd, fx, camera }); wap = window.spel.wap = new Wapens({ scene, world, player, spel, net, opd, mon, camera, fx, punten: pnt }); mis = window.spel.mis = new Missies({ scene, world, player, spel, net, opd, mon, camera, fx, punten: pnt }); sfeer = window.spel.sfeer = new Sfeer({ scene, world, player, spel, net, opd, mon, camera, post, fx }); begin({ net, player, spel, opd, KLEUREN, KLEDING }); mee = window.spel.mee = new Toekijk({ net, opd, player, spel, camera, body }); telefoon({ player, spel: window.spel });
+    net = window.spel.net = new Net({ scene, world, player, spel, body, camera }); spel.thuis(); const opd = new Opdracht({ scene, world, player, spel, net, camera }); fx = new FX(scene, camera, renderer); pnt = new Punten({ spel, opd, player, camera }); mon = window.spel.mon = new Monsters({ scene, world, player, spel, net, opd, fx, camera }); wap = window.spel.wap = new Wapens({ scene, world, player, spel, net, opd, mon, camera, fx, punten: pnt }); mis = window.spel.mis = new Missies({ scene, world, player, spel, net, opd, mon, camera, fx, punten: pnt }); sfeer = window.spel.sfeer = new Sfeer({ scene, world, player, spel, net, opd, mon, camera, post, fx }); vh = window.spel.vh = new Verhaal({ scene, world, player, spel, net, opd, mon, mis, wap, fx, camera, pnt }); begin({ net, player, spel, opd, KLEUREN, KLEDING, verhaal: vh }); mee = window.spel.mee = new Toekijk({ net, opd, player, spel, camera, body }); telefoon({ player, spel: window.spel });
     let last = performance.now(), acc = 0, n = 0; const loop = t => { const dt = Math.min(.05, (t - last) / 1000), raw = t - last; last = t; if (q.has('test')) { requestAnimationFrame(loop); if (q.get('test') !== 'loop') return; }
       if (raw < 200) { acc += raw; n++; } if (n >= 20) { const ms = acc / n; acc = n = 0; const s = ms > 27 ? Math.max(.42, scale * Math.max(.75, Math.sqrt(23 / ms))) : ms < 17.5 && scale < 1 ? Math.min(1, scale * 1.06) : scale; if (Math.abs(s - scale) > .01) { scale = s; resize(); } } if (!q.has('test')) requestAnimationFrame(loop); try { frame(dt, t / 1000); } catch (e) { const k = String(e.message); if (!(loop.fout ??= new Set()).has(k)) { loop.fout.add(k); console.error(e); meld('beeld: ' + e.stack); } } };
     requestAnimationFrame(loop);
   }
-} catch (e) { console.error(e); msg(e.message); $('load').classList.add('fout'); if (TEST) fetch('/save/shots/done.txt', { method: 'POST', body: 'FOUT ' + e.stack }); }
+} catch (e) { console.error(e); laad.fout(e.message); if (TEST) fetch('/save/shots/done.txt', { method: 'POST', body: 'FOUT ' + e.stack }); }

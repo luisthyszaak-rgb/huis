@@ -40,7 +40,7 @@ const FS = `uniform float t, sterk, schok, licht; varying vec3 vN, vV, vP; varyi
     kl *= 1. + licht*2.5 + schok*1.5; a *= sterk * (1. + licht*.6);
     gl_FragColor = vec4(kl * sterk, clamp(a, 0., 1.)); }`;
 
-class Lijf {
+export class Lijf {
   constructor(scene) {
     this.U = { t: { value: 0 }, sterk: { value: 0 }, schok: { value: 0 }, licht: { value: 0 }, val: { value: 0 } };
     this.mesh = new THREE.Mesh(geo || maakGeo(), new THREE.ShaderMaterial({ uniforms: this.U, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NormalBlending }));

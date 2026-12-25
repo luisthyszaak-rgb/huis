@@ -108,6 +108,11 @@ export class Monsters {
     const n = kies.length ? kies[Math.random() * kies.length | 0] : (ver.sort((a, b) => b[0] - a[0])[0] || [0, 0])[1], k = K[nest ? this.dichtstBij(nest) : n], kamer = roomAt(k.x, k.y + 1, k.z), s = { pos: V(k.x, k.y, k.z), yaw: Math.random() * 6.28, fase: 0, gang: 0, modus: 0, pad: null, gehoord: -9, doelN: -1, soort, kamer };
     if (soort === 'spin') { const boven = PLAT.has(kamer); s.thuis = { x: k.x, z: k.z, boven }; if (boven) { s.pos.y = plafond(kamer); s.boven = 1; } } this.st.push(s); this.wacht = 20;
   }
+  // voor het verhaal: zet er zelf een neer, of stuur hem ergens heen
+  zet(soort, kamer, x, z) { this.kaart ??= maakKaart(this.player, this.spel); const n = this.dichtstBij({ kamer, x, z }), k = this.kaart.knopen[n], s = { pos: V(k.x, k.y, k.z), yaw: 0, fase: 0, gang: 0, modus: 0, pad: null, gehoord: -9, doelN: -1, soort, kamer }; if (soort === 'spin') { const boven = PLAT.has(kamer); s.thuis = { x: k.x, z: k.z, boven }; if (boven) { s.pos.y = plafond(kamer); s.boven = 1; } } this.st.push(s); return s; }
+  stuur(s, kamer, x, z) { const n = this.dichtstBij({ kamer, x, z }); s.doelN = n; s.pad = zoekPad(this.kaart, dichtste(this.kaart, s.pos), n); s.pi = 1; }
+  // de weg van a naar b, als punten op de vloer
+  weg(a, b) { this.kaart ??= maakKaart(this.player, this.spel); const i = dichtste(this.kaart, a), j = dichtste(this.kaart, b); return i < 0 || j < 0 ? null : zoekPad(this.kaart, i, j)?.map(k => this.kaart.knopen[k]); }
   dichtstBij(p) { return dichtste(this.kaart, V(p.x, ROOMS[p.kamer].y, p.z)); }
   // waar je een monster kunt raken (voor de wapens)
   doelen() { return this.st.map((s, i) => s.modus === 4 ? null : s.soort === 'jong' ? { i, p: V(s.pos.x, s.pos.y + .1, s.pos.z), r: .3 } : s.soort === 'broed' ? { i, p: V(s.pos.x, s.pos.y + .55, s.pos.z), r: .85 } : s.soort === 'spin' ? { i, p: V(s.pos.x, s.boven > .5 ? s.pos.y - .2 : s.pos.y + .22, s.pos.z), r: .42 } : { i, p: V(s.pos.x, s.pos.y + (s.modus === 6 ? .35 : 1.2), s.pos.z), r: s.soort === 'slager' || s.soort === 'baas' ? .6 : .45 }).filter(Boolean); }
