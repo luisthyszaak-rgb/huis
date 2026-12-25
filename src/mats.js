@@ -1,12 +1,13 @@
 import * as THREE from 'three';
+import { MOBIEL } from './touch.js';
 const TL = new THREE.TextureLoader(), cache = {}, pending = [];
 const wrap = t => { t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8; return t; };
 export const texturesReady = () => Promise.all(pending);
-function load(name, kind, tint){
+export function load(name, kind, tint){
   const k=name+kind+(tint?'t':''); if(cache[k]) return cache[k];
   const t = wrap(new THREE.Texture()); if(kind==='Diffuse') t.colorSpace=THREE.SRGBColorSpace;
   pending.push(TL.loadAsync(`./assets/tex/${name}_${kind}.jpg`).then(s=>{
-    let im=s.image;
+    let im=s.image; const mx=kind==='arm'?(MOBIEL?256:512):MOBIEL?512:1024; if(im.width>mx){ const c=document.createElement('canvas'); c.width=mx; c.height=Math.round(im.height*mx/im.width); const g=c.getContext('2d',{willReadFrequently:true}); g.imageSmoothingQuality='high'; g.drawImage(im,0,0,c.width,c.height); im=c; }
     if(tint){ // maak neutraal: alleen het patroon blijft, de kleur komt uit het materiaal
       const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(im,0,0); const d=g.getImageData(0,0,c.width,c.width), a=d.data; let m=0;
       for(let i=0;i<a.length;i+=4){ m+=a[i]=.3*a[i]+.59*a[i+1]+.11*a[i+2]; } m/=a.length/4;

@@ -98,7 +98,7 @@ export function prepareItems(items) {
   const uit = [], n = V(0, 0, 0), a = V(0, 0, 0), b = V(0, 0, 0), c = V(0, 0, 0);
   for (const it of items) {
     const m = it.mesh, mt = m.material; m.updateMatrixWorld(true);
-    it.heavy = m.geometry.attributes.position.count > 15000;
+    it.bron = it; it.heavy = m.geometry.attributes.position.count > 15000;
     it.geo = tessellate(m.geometry, m.matrixWorld, it.heavy || m.geometry.userData.doek !== undefined ? 9 : it.tess);
     it.glass = !!(mt.transmission > 0 || (mt.transparent && !mt.alphaTest && mt.opacity < .95) || /glass/i.test(mt.name));
     if (!it.act?.deur) { uit.push(it); continue; }

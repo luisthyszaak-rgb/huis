@@ -1,6 +1,6 @@
 // Besturing vanuit het oog: lopen, rennen, hurken, traplopen, botsen met muren, meubels en losse spullen, gaan zitten.
 import * as THREE from 'three';
-import { ROOMS, floorAt, roomAt } from './plan.js';
+import { ROOMS, TUIN, floorAt, roomAt, opPad } from './plan.js';
 import { Geluid } from './geluid.js';
 
 export const R = .24, EYE = 1.46, HURK = .42; // straal van je lichaam, ooghoogte
@@ -22,12 +22,15 @@ export class Player {
   // Past een cirkel met straal R hier? Geeft de vloerhoogte terug, of null.
   free(x, z, y = this.pos.y) {
     const h = floorAt(x, z, y); if (h === null) return null;
-    for (const [a, b, c, d, e, f] of this.boxes) { if (e > h + 1.72 || f < h + .18) continue; const dx = x - Math.max(a, Math.min(b, x)), dz = z - Math.max(c, Math.min(d, z)); if (dx * dx + dz * dz < R * R) return null; }
+    if (z < .6 && this.vak) { const L = this.vak[(Math.floor(z) + 32) * 40 + Math.floor(x) + 12]; for (const S of [L, this.leef]) if (S) for (const [a, b, c, d, e, f] of S) { if (e > h + 1.72 || f < h + .18) continue; const dx = x - Math.max(a, Math.min(b, x)), dz = z - Math.max(c, Math.min(d, z)); if (dx * dx + dz * dz < R * R) return null; } }
+    if (z > -.6) for (const [a, b, c, d, e, f] of this.boxes) { if (e > h + 1.72 || f < h + .18) continue; const dx = x - Math.max(a, Math.min(b, x)), dz = z - Math.max(c, Math.min(d, z)); if (dx * dx + dz * dz < R * R) return null; }
     for (const o of this.los) if (o.raak(x, z, h, R)) return null;
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; if (floorAt(x + Math.cos(a) * R, z + Math.sin(a) * R, h, .5) === null) return null; }
     if (roomAt(x, h + 1, z) === 'ZOL' || roomAt(x, h + 1, z) === 'ZAK') { if (h > 6 && 9.7 - Math.abs(x - 6.5) * .4545 - h < (this.crouch > .5 ? 1.2 : 1.72)) return null; }
     return h;
   }
+  // botsblokken van de tuin, per vierkante meter gesorteerd zodat zoeken snel gaat
+  tuin(L, leef) { this.leef = leef; this.vak = []; for (const b of L) for (let j = Math.floor(b[2] - R); j <= Math.floor(b[3] + R); j++) for (let i = Math.floor(b[0] - R); i <= Math.floor(b[1] + R); i++) { const k = (j + 32) * 40 + i + 12; (this.vak[k] ??= []).push(b); } }
   // geraakt door iets dat vliegt: achteruit geduwd, bij een harde klap omver
   duw(x, z, kracht) { if (!Number.isFinite(x + z + kracht)) return; kracht = Math.min(60, kracht); if (this.zit) this.staOp(); const k = this.kn ??= { x: 0, z: 0 }, v = Math.min(5.5, kracht * .55); const l = Math.hypot(x, z) || 1; k.x += x / l * v; k.z += z / l * v; if (kracht > 9 && !(this.omver > 0)) { this.omver = Math.min(2.6, 1 + kracht * .08); this.pitch = Math.min(1.2, this.pitch + .5); } }
   zet(x, z, y, yaw) { this.pos.set(x, floorAt(x, z, y, 1) ?? y, z); this.ogen = this.pos.y + EYE; this.yaw = this.bodyYaw = yaw; this.zit = null; this.zitT = 0; this.vel.set(0, 0, 0); }
@@ -61,5 +64,5 @@ export class Player {
   laag() { const { x, y, z } = this.pos; return y > 6 && 9.7 - Math.abs(x - 6.5) * .4545 - y < 1.72; }
   // Zit je ineens klem (er viel iets op je plek), dan schuif je naar de dichtstbijzijnde vrije plek.
   losmaken() { if (this.free(this.pos.x, this.pos.z) !== null) return; for (let r = .05; r < 1.2; r += .05) for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, x = this.pos.x + Math.cos(a) * r, z = this.pos.z + Math.sin(a) * r, h = this.free(x, z); if (h !== null && roomAt(x, h + 1, z) === roomAt(this.pos.x, this.pos.y + 1, this.pos.z)) { this.pos.set(x, h, z); return; } } }
-  surface() { const { x, y, z } = this.pos, r = roomAt(x, y + .3, z); if ((r === 'SAL' && x > 1.2 && x < 3.7 && z > 5.3 && z < 8.8) || (r === 'EET' && x > .8 && x < 4.2 && z > 1 && z < 3.4) || (r === 'BIB' && x > 9 && x < 12.2 && z > 6 && z < 8.4) || ((r === 'HAL' || r === 'OVL') && x > 5.6 && x < 6.6 && z > 2.6 && z < 8)) return 'kleed'; return x > 6.8 && x < 7.8 && z > 3 && z < 7 && r !== 'K1' ? 'trap' : ROOMS[r].opp; }
+  surface() { const { x, y, z } = this.pos, r = roomAt(x, y + .3, z); if (r === 'TUIN') { const K = TUIN.kot; return x > K[0] && x < K[1] && z > K[2] && z < K[3] ? 'hout' : z > -.85 ? 'steen' : opPad(x, z) < .8 ? 'grind' : 'gras'; } if ((r === 'SAL' && x > 1.2 && x < 3.7 && z > 5.3 && z < 8.8) || (r === 'EET' && x > .8 && x < 4.2 && z > 1 && z < 3.4) || (r === 'BIB' && x > 9 && x < 12.2 && z > 6 && z < 8.4) || ((r === 'HAL' || r === 'OVL') && x > 5.6 && x < 6.6 && z > 2.6 && z < 8)) return 'kleed'; return x > 6.8 && x < 7.8 && z > 3 && z < 7 && r !== 'K1' ? 'trap' : ROOMS[r].opp; }
 }

@@ -9,6 +9,7 @@ import { packCharts, chartMeshes, prepareItems } from './geo.js';
 import { bakeify, shared, roomU, kamerU, neemOver, DMAX } from './shading.js';
 import { maakContact } from './contact.js';
 import { ROT, HDRI } from './sky.js';
+import { maakTuin } from './tuin.js';
 import { MOBIEL } from './touch.js'; // telefoon: veel kleinere buffers, anders loopt het geheugen vol en crasht de browser
 
 const halfTable = new Float32Array(65536); for (let i = 0; i < 65536; i++) halfTable[i] = THREE.DataUtils.fromHalfFloat(i);
@@ -30,6 +31,12 @@ export async function buildWorld(scene, renderer, progress = () => {}) {
   }
   const probes = { grids: meta.grids, d: Float32Array.from(F.subarray(w), v => halfTable[v]) };
 
+  // ---- achterdeur: gat in de noordmuur van de hal; dat kan nu pas, het vaste licht hoort bij de dichte muur ----
+  for (const c of house.charts) if (c.room === 'HAL' && Math.abs(c.o.z) < .005 && c.n.z > .9 && c.u.x > .9 && c.o.y < 2.1) c.holes.push([6.88 - c.o.x, 7.72 - c.o.x, Math.max(0, -c.o.y), Math.min(c.h, 2.1 - c.o.y)]);
+  { const L = prepareItems(house.extra), pr = new Float32Array(18), p = new THREE.Vector3(), nn = new THREE.Vector3(); for (const it of L) { const P = it.geo.attributes.position, N = it.geo.attributes.normal, n = P.count, E = it.E = new Float32Array(n * 3), D = it.D = new Float32Array(n * 3), M = it.mesh.matrixWorld; it.A = it.act?.beweegt ? new Float32Array(n).fill(.85) : null;
+      for (let i = 0; i < n; i++) { p.fromBufferAttribute(P, i).applyMatrix4(M); nn.fromBufferAttribute(N, i).transformDirection(M); if (it.room === 'HAL') { probeAt(probes, 'HAL', p.x, p.y, Math.max(p.z, .12), pr); for (let k = 0; k < 3; k++) { const a = nn.getComponent(k), f = (k * 2 + (a > 0 ? 0 : 1)) * 3; for (let c = 0; c < 3; c++) E[i * 3 + c] += a * a * Math.max(0, pr[f + c]); } } else { E[i * 3] = .035 + .07 * (nn.y * .5 + .5); if (it.act?.deur) E[i * 3] *= .6; } for (let k = 0; k < 3; k++) D[i * 3 + k] = nn.getComponent(k) * .6; } }
+    items.push(...L); house.items.push(...house.extra); }
+
   // ---- kamers: licht van de lampen en de openingen naar buurkamers ----
   const groups = {}, env = {}, lampen = Object.fromEntries(LAMPS.map(l => [l.room, { ...l, niveau: l.aan ? 1 : 0, vast: l.aan ? 1 : 0 }])), openheid = {}, deuren = {};
   for (const p of PORTALS) openheid[p.id] = p.deur ? 0 : 1; shared.maan.value.set(...MAAN.kleur).multiplyScalar(MAAN.direct);
@@ -37,8 +44,11 @@ export async function buildWorld(scene, renderer, progress = () => {}) {
   for (const r of RID) {
     const q = ROOMS[r], U = roomU[r] = kamerU(); groups[r] = new THREE.Group(); groups[r].name = r; scene.add(groups[r]); U.probe.value.set((q.x0 + q.x1) / 2, q.y + 1.35, (q.z0 + q.z1) / 2); if (r === 'HAL' || r === 'OVL') U.probe.value.x = 6.1; if (r === 'KT') U.probe.value.y = .4; if (r === 'EET') U.probe.value.set(3.9, 1.5, 3.5); if (r === 'BIB') U.probe.value.set(9.5, 1.5, 8.5); // niet vlak naast een vlam
     U.bmin.value.set(q.x0, q.y, q.z0); U.bmax.value.set(q.x1, q.y + q.h, q.z1); U.zon.value = maanramen.has(r) ? 1 : 0;
-    deuren[r] = PORTALS.filter(p => p.sides.includes(r)).map(p => ({ p, buur: p.sides[p.sides[0] === r ? 1 : 0] })); deuren[r].forEach(({ p, buur }, i) => { const b = p.box, area = [b[1] - b[0], b[3] - b[2], b[5] - b[4]].sort((a, c) => c - a); U.dP.value[i].set((b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[4] + b[5]) / 2, Math.sqrt(area[0] * area[1] * LAMPS.find(l => l.room === buur).I + .01)); });
+    deuren[r] = PORTALS.filter(p => p.id !== 'tuin' && p.sides.includes(r)).map(p => ({ p, buur: p.sides[p.sides[0] === r ? 1 : 0] })); deuren[r].forEach(({ p, buur }, i) => { const b = p.box, area = [b[1] - b[0], b[3] - b[2], b[5] - b[4]].sort((a, c) => c - a); U.dP.value[i].set((b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[4] + b[5]) / 2, Math.sqrt(area[0] * area[1] * LAMPS.find(l => l.room === buur).I + .01)); });
   }
+  // de tuin: geen lamp van zichzelf, wel de maan
+  { const U = roomU.TUIN = kamerU(), q = ROOMS.TUIN; groups.TUIN = new THREE.Group(); groups.TUIN.name = 'TUIN'; scene.add(groups.TUIN); U.probe.value.set(4.5, 2, -11); U.bmin.value.set(q.x0 - 6, -.3, q.z0 - 8); U.bmax.value.set(q.x1 + 6, 26, 1); U.zon.value = 1; U.refE.value.copy(shared.maan.value).multiplyScalar(.09); deuren.TUIN = [{ p: PORTALS.find(p => p.id === 'tuin'), buur: 'HAL' }]; }
+  let tuin = null;
   function kleuren(alles) { // lampstanden naar de shaders; alles = alle lampen vol aan
     for (const r of RID) { const l = lampen[r], n = alles ? 1 : l.niveau; roomU[r].lamp.value.set(...l.kl).multiplyScalar(n); roomU[r].gloed.value.set(...l.kl).multiplyScalar(n * 11 + .0); }
     for (const r of RID) deuren[r].forEach(({ p, buur }, i) => { if (i < DMAX) roomU[r].dC.value[i].copy(roomU[buur].lamp.value).multiplyScalar(openheid[p.id]); });
@@ -47,6 +57,7 @@ export async function buildWorld(scene, renderer, progress = () => {}) {
   // licht (rood, groen, blauw) op een punt, uit zes richtingen; room = kamer van dat punt
   const tmp = new Float32Array(18), sp = new THREE.Vector3();
   function lichtOp(x, y, z, out, room = roomAt(x, y, z)) {
+    if (room === 'TUIN') { if (tuin) tuin.lichtOp(x, y, z, out); else out.fill(.02); return room; }
     probeAt(probes, room, x, y, z, tmp); const U = roomU[room], m = shared.maan.value, l = U.lamp.value; let sw = 1e-5; sp.set(0, 0, 0); for (let i = 0; i < DMAX; i++) { const p = U.dP.value[i]; if (!p.w) continue; let k = p.w / (.4 + (p.x - x) ** 2 + (p.y - y) ** 2 + (p.z - z) ** 2); k *= k; sp.addScaledVector(U.dC.value[i], k); sw += k; } sp.multiplyScalar(1 / sw);
     for (let f = 0; f < 18; f += 3) { const a = tmp[f], b = tmp[f + 1], c = tmp[f + 2]; out[f] = a * m.x + b * l.x + c * sp.x; out[f + 1] = a * m.y + b * l.y + c * sp.y; out[f + 2] = a * m.z + b * l.z + c * sp.z; } return room;
   }
@@ -70,6 +81,7 @@ export async function buildWorld(scene, renderer, progress = () => {}) {
     g.setAttribute('bakeE', new THREE.BufferAttribute(it.E, 3)); g.setAttribute('bakeD', new THREE.BufferAttribute(it.D, 3)); if (it.A) g.setAttribute('ao', new THREE.BufferAttribute(it.A, 1));
     g.setIndex(new THREE.BufferAttribute(Uint32Array.from(it.geo.index.array), 1)); g.applyMatrix4(it.mesh.matrixWorld);
     if (it.mesh.matrixWorld.determinant() < 0) { const q = g.index.array; for (let i = 0; i < q.length; i += 3) { const t = q[i]; q[i] = q[i + 1]; q[i + 1] = t; } }
+    if (it.room === 'HAL' && !it.act) { g.computeBoundingBox(); const b = g.boundingBox; if (b.min.z < .1 && b.max.x > 6.79 && b.min.x < 7.76 && b.min.y < 2.1 && b.max.z < .4) { const k = knip(g, 6.785, 7.79); if (k) { it.bron.mesh = new THREE.Mesh(k, it.mesh.material); it.bron.mesh.matrixAutoUpdate = false; if (!k.index.count) continue; for (const a in k.attributes) g.setAttribute(a, k.attributes[a]); g.setIndex(k.index); } } }
     const src = it.mesh.material, glas = it.glass && src.name !== 'web', los = it.act?.beweegt ? it.act : null; let eigen, d = null;
     if (los) { d = dyn.get(los.id); if (!d) { dyn.set(los.id, d = { act: los, room: los.room, group: new THREE.Group(), U: {}, meshes: [], mats: [], vis: los.deur ? los.sides : [los.room] }); d.group.matrixAutoUpdate = false; scene.add(d.group); } eigen = d.U[it.room] ??= Object.assign(kamerU(), { cube: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, mv: { value: 0 } }); }
     const m = matFor(src, it.room, glas ? 'glas' : 'V', eigen, los ? los.id : it.act?.type === 'tv' ? 'tv' : ''), k = m.uuid; if (!batches.has(k)) batches.set(k, { m, room: it.room, glas, d, g: [], acts: [] }); const b = batches.get(k); b.g.push(g); b.acts.push({ act: it.act, n: g.index.count / 3 });
@@ -89,6 +101,9 @@ export async function buildWorld(scene, renderer, progress = () => {}) {
   // ---- zaklamp ----
   const zak = new THREE.SpotLight(0xfff0d8, 0, 14, .46, .62, 1.7); zak.castShadow = true; zak.shadow.mapSize.set(MOBIEL ? 512 : 1024, MOBIEL ? 512 : 1024); zak.shadow.autoUpdate = false; zak.shadow.camera.near = .12; zak.shadow.bias = -.002; zak.shadow.normalBias = .01; zak.shadow.radius = 1.6; scene.add(zak, zak.target);
 
+  // ---- tuin ----
+  progress('Tuin aanleggen'); await wacht(); const noordRamen = []; tuin = await maakTuin({ scene, renderer, groep: groups.TUIN, house, groups });
+
   // ---- buiten: mistig bos bij maanlicht, op een grondvlak + koepel geprojecteerd zodat er parallax is ----
   hdr.minFilter = hdr.magFilter = THREE.LinearFilter; hdr.generateMipmaps = false;
   const buiten = new THREE.ShaderMaterial({
@@ -99,13 +114,16 @@ export async function buildWorld(scene, renderer, progress = () => {}) {
       float u=fract((atan(q.z,q.x)-rot)/6.2831853+.5); vec3 col=texture2D(t,vec2(u,asin(clamp(q.y,-1.,1.))/3.14159265+.5)).rgb; float l=dot(col,vec3(.3,.59,.11))*k; l=l*(.45+l*9.);
       float a=dot(r,zon); float halo=pow(max(a,0.),60.)*.05+pow(max(a,0.),900.)*.35; float schijf=smoothstep(.99982,.99988,a); float wolk=smoothstep(.0,.05,l);
       gl_FragColor=vec4(maan*(l+halo*wolk)+vec3(1.,.96,.86)*schijf*wolk*5.,1.); }` });
-  for (const g of WINDOWS) { const L = g.a[1] - g.a[0] + .04, m = new THREE.Mesh(new THREE.PlaneGeometry(L, g.y[1] - g.y[0] + .04), buiten), mid = (g.a[0] + g.a[1]) / 2, y = (g.y[0] + g.y[1]) / 2; if (g.ax === 'x') m.position.set(mid, y, g.p[1]); else { m.position.set(g.p[1], y, mid); m.rotation.y = Math.PI / 2; } m.renderOrder = -10; groups[g.room].add(m); }
+  for (const g of WINDOWS) { const L = g.a[1] - g.a[0] + .04, m = new THREE.Mesh(new THREE.PlaneGeometry(L, g.y[1] - g.y[0] + .04), buiten), mid = (g.a[0] + g.a[1]) / 2, y = (g.y[0] + g.y[1]) / 2; if (g.ax === 'x') m.position.set(mid, y, g.p[1]); else { m.position.set(g.p[1], y, mid); m.rotation.y = Math.PI / 2; } m.renderOrder = -10; groups[g.room].add(m); if (g.ax === 'x' && g.p[1] === -.3) noordRamen.push(m); }
 
   // alle kamers laten meedoen aan de maanschaduw, zonder ze te tekenen
   const nergens = new THREE.PerspectiveCamera(1, 1, .01, .02), klein = new THREE.WebGLRenderTarget(1, 1); nergens.position.set(0, 900, 0); nergens.updateMatrixWorld();
   function maanSchaduw() { const was = scene.children.map(o => o.visible); scene.children.forEach(o => { if (groups[o.name]) o.visible = maanramen.has(o.name); else o.visible = !o.userData.robot; }); ding.forEach(d => d.group.visible = d.vis.some(r => maanramen.has(r))); sun.shadow.needsUpdate = true; const rt = renderer.getRenderTarget(); renderer.setRenderTarget(klein); renderer.render(scene, nergens); renderer.setRenderTarget(rt); scene.children.forEach((o, i) => o.visible = was[i]); }
   scene.background = new THREE.Color(0, 0, 0); maanSchaduw();
-  const toon = f => { for (const r of RID) groups[r].visible = f(r); for (const d of ding) d.group.visible = d.vis.some(f); };
+  const toon = f => { for (const r of RID) groups[r].visible = f(r); groups.TUIN.visible = f('TUIN'); for (const d of ding) d.group.visible = d.vis.some(f); };
+
+  // Eerst alles een zwarte weerspiegeling geven en in één keer de shaders maken (op de achtergrond). Zonder dit worden ze twee keer gemaakt: zonder en met weerspiegeling.
+  { progress('Materialen voorbereiden'); await wacht(); const n = MOBIEL ? 64 : 256, zw = new THREE.WebGLCubeRenderTarget(n, { type: THREE.HalfFloatType }), e = pm.fromCubemap(zw.texture).texture; for (const m of [...all, ...tuin.T.mats]) m.envMap = e; toon(() => true); const c = new THREE.PerspectiveCamera(70, 1, .1, 100), rt = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType }); renderer.setRenderTarget(rt); await renderer.compileAsync(scene, c); renderer.setRenderTarget(null); rt.dispose(); zw.dispose(); }
 
   // ---- reflectieprobes per kamer, met alle lampen aan ----
   for (let pass = 0; pass < 2; pass++) for (const r of RID) { // twee rondes: reflecties in reflecties
@@ -113,6 +131,10 @@ export async function buildWorld(scene, renderer, progress = () => {}) {
     const rt = new THREE.WebGLCubeRenderTarget(MOBIEL ? 64 : 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cam = new THREE.CubeCamera(.05, 80, rt); cam.position.copy(roomU[r].probe.value); scene.add(cam); cam.update(renderer, scene); scene.remove(cam);
     env[r]?.rt.dispose(); env[r] = { rt, e: pm.fromCubemap(rt.texture).texture }; for (const m of all) if (m.userData.room === r) m.envMap = env[r].e;
   }
+  // tuin: weerspiegeling, en wat je door de noordramen van het huis ziet
+  { progress('Tuin bekijken'); await wacht(); toon(k => k === 'TUIN'); tuin.update(.016, new THREE.Vector3(4.5, 2, -11), true); for (const q of tuin.gras) { q.visible = true; q.count = q.userData.n; } const sluit = r => { r.generateMipmaps = true; return r; }, mk = (n, p) => { const rt = sluit(new THREE.WebGLCubeRenderTarget(n, { type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter })), cam = new THREE.CubeCamera(.1, 100, rt); cam.position.copy(p); scene.add(cam); cam.update(renderer, scene); scene.remove(cam); return rt; };
+    for (let i = 0; i < 2; i++) { const rt = mk(MOBIEL ? 64 : 256, roomU.TUIN.probe.value); env.TUIN?.rt.dispose(); env.TUIN = { rt, e: pm.fromCubemap(rt.texture).texture }; for (const m of [...all.filter(m => m.userData.room === 'TUIN'), ...tuin.T.mats]) m.envMap = env.TUIN.e; }
+    progress('Uitzicht schilderen'); await wacht(); tuin.ruiten.visible = false; const uit = mk(MOBIEL ? 256 : 768, new THREE.Vector3(6.5, 3.6, -.9)), rm = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { e: { value: uit.texture } }, vertexShader: 'varying vec3 w; void main(){ vec4 q=modelMatrix*vec4(position,1.); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }', fragmentShader: 'varying vec3 w; uniform samplerCube e; void main(){ vec3 v=normalize(w-cameraPosition),a=vec3(-9.,-.2,-30.),b=vec3(23.,30.,-.2),p=vec3(6.5,3.6,-.9); vec3 t=max((b-w)/v,(a-w)/v); float s=min(min(t.x,t.y),t.z); vec3 h=w+v*max(0.,s)-p; gl_FragColor=vec4(textureCube(e,vec3(-h.x,h.y,h.z)).rgb,1.); }' }); for (const m of noordRamen) m.material = rm; }
   // gemiddeld licht per kamer, als referentie voor reflectiesterkte
   for (const r of RID) { const g = probes.grids[r], cu = new Float32Array(18), s = [0, 0, 0]; let n = 0; for (let k = 0; k < g.n[2]; k++) for (let i = 0; i < g.n[0]; i++) { lichtOp(g.o[0] + i * g.s[0], g.o[1] + g.s[1] * 1.5, g.o[2] + k * g.s[2], cu, r); for (let f = 0; f < 18; f++) s[f % 3] += cu[f]; n += 6; } roomU[r].refE.value.set(...s.map(v => Math.max(.03, v / n * .8))); }
   for (const d of ding) for (const r in d.U) neemOver(d.U[r], roomU[r]); kleuren(false);
@@ -135,7 +157,15 @@ export async function buildWorld(scene, renderer, progress = () => {}) {
     fragmentShader: 'uniform sampler2D tDiffuse,vlek; uniform float ov; varying vec4 u; varying vec2 q; void main(){ float r=length(q); if(ov>.5&&r>1.) discard; float e=ov>.5?1.-r:min(1.-abs(q.x),1.-abs(q.y)); float v=texture2D(vlek,q*.7).r*.6+texture2D(vlek,q*2.3).g*.4; float s=smoothstep(.62,.78,v+.35*exp(-e*9.)); vec3 c=texture2DProj(tDiffuse,u).rgb; gl_FragColor=vec4(c*mix(vec3(.74,.76,.72),vec3(.16,.14,.1),s),1.); }' };
   const mirrors = house.mirrors.map(m => { const r = new Reflector(new THREE.PlaneGeometry(m.w, m.h), { textureWidth: MOBIEL ? 256 : 768, textureHeight: MOBIEL ? 256 : 768, shader: mirrorShader, multisample: MOBIEL ? 0 : 4 }); r.material.uniforms.vlek = shared.vlek; r.material.uniforms.ov.value = m.ovaal ? 1 : 0; r.position.set(m.x, m.y, m.z); r.rotation.y = m.ry; r.userData = m; groups[m.room].add(r); return r; });
 
-  return { house, groups, probes, sun, zak, mirrors, env, mats: all, matFor, ding, dyn, lampen, openheid, deuren, kleuren, lichtOp, toon, maanSchaduw, maanramen, contact, roomU };
+  return { house, groups, probes, sun, zak, mirrors, env, mats: all, matFor, ding, dyn, lampen, openheid, deuren, kleuren, lichtOp, toon, maanSchaduw, maanramen, contact, roomU, tuin, noordRamen };
+}
+
+// Snijdt alles tussen x = a en x = b weg (plinten en lijsten waar de achterdeur komt). Geeft null als er niets te snijden viel.
+function knip(g, a, b) {
+  const A = Object.entries(g.attributes), I = g.index.array, uit = A.map(() => []), J = [], P = g.attributes.position; let raak = false, n = 0;
+  const punt = v => A.map(([, q]) => Array.from({ length: q.itemSize }, (_, c) => q.getComponent(v, c))), kp = A.findIndex(([k]) => k === 'position'), half = (poly, x, sg) => { const o = []; for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length], dp = (p[kp][0] - x) * sg, dq = (q[kp][0] - x) * sg; if (dp >= 0) o.push(p); if (dp * dq < 0) { const t = dp / (dp - dq); o.push(p.map((e, j) => e.map((v, c) => v + (q[j][c] - v) * t))); } } return o; };
+  for (let i = 0; i < I.length; i += 3) { const x = [P.getX(I[i]), P.getX(I[i + 1]), P.getX(I[i + 2])], y0 = Math.min(P.getY(I[i]), P.getY(I[i + 1]), P.getY(I[i + 2])), T = [punt(I[i]), punt(I[i + 1]), punt(I[i + 2])], L = Math.max(...x) <= a || Math.min(...x) >= b || y0 > 2.2 ? [T] : (raak = true, [half(T, a, -1), half(T, b, 1)]); for (const q of L) if (q.length > 2) { q.forEach(p => p.forEach((e, j) => uit[j].push(...e))); for (let k = 2; k < q.length; k++) J.push(n, n + k - 1, n + k); n += q.length; } }
+  if (!raak) return null; const o = new THREE.BufferGeometry(); A.forEach(([k, q], j) => o.setAttribute(k, new THREE.BufferAttribute(new Float32Array(uit[j]), q.itemSize))); o.setIndex(new THREE.BufferAttribute(new Uint32Array(J), 1)); return o;
 }
 
 // Licht op een punt (zes richtingen, drie kanalen) uit het meetpuntenraster van een kamer.

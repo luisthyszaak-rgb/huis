@@ -1,6 +1,8 @@
 // Koppelt het vooraf berekende licht aan three's PBR-materialen. Elk punt heeft drie lichtkanalen:
 // maan/lucht, de lamp van de kamer en licht uit andere kamers. De kleur en sterkte daarvan komen per beeld van de kamer.
 import * as THREE from 'three';
+import { TUIN, SUN } from './plan.js';
+import { MOBIEL } from './touch.js';
 
 const dummy = new THREE.DataTexture(new Float32Array([.5, .5, .5, 1]), 1, 1, THREE.RGBAFormat, THREE.FloatType); dummy.needsUpdate = true;
 const vec = (n, C, ...a) => Array.from({ length: n }, () => new C(...a));
@@ -12,6 +14,8 @@ export const shared = {
   pShadow: { value: null }, pShadowM: { value: new THREE.Matrix4() }, pOn: { value: 0 }, pSph: { value: vec(6, THREE.Vector4, 0, -9, 0, .01) },
   zP: { value: vec(3, THREE.Vector4, 0, 0, 0, 0) }, zD: { value: vec(3, THREE.Vector3, 0, 0, 1) }, // zaklampen van anderen: plek + reikwijdte, richting
   maan: { value: new THREE.Vector3(.5, .7, 1) }, zakOn: { value: 0 },
+  // tuin: maanschaduw, tijd (wind, mist), lantaarns [plek, bereik; min = alleen in het kot], dikte van de mist, het kot
+  tS: { value: dummy }, tM: { value: new THREE.Matrix4() }, tTijd: { value: 0 }, tL: { value: vec(5, THREE.Vector4, 0, -90, 0, 1) }, tC: { value: vec(5, THREE.Vector3) }, tDik: { value: 1 }, tKot: { value: new THREE.Vector4(...TUIN.kot) }, tZon: { value: new THREE.Vector3(...SUN) },
   kaatsP: { value: new THREE.Vector3(0, -50, 0) }, kaatsN: { value: new THREE.Vector3(0, 1, 0) }, kaatsC: { value: new THREE.Vector3() },
 };
 export const kamerU = () => ({ probe: { value: new THREE.Vector3() }, bmin: { value: new THREE.Vector3() }, bmax: { value: new THREE.Vector3() }, refE: { value: new THREE.Vector3(1, 1, 1) }, lamp: { value: new THREE.Vector3() }, gloed: { value: new THREE.Vector3() }, zon: { value: 1 }, dP: { value: vec(DMAX, THREE.Vector4, 0, 0, 0, 0) }, dC: { value: vec(DMAX, THREE.Vector3) } });
@@ -24,10 +28,11 @@ const head = `
 varying vec3 vWp;
 uniform sampler2D pShadow,vlek; uniform mat4 pShadowM; uniform float pOn; uniform vec4 pSph[6],zP[3]; uniform vec3 zD[3];
 uniform vec3 probe,bmin,bmax,refE,lamp,gloed,maan,kaatsP,kaatsN,kaatsC; uniform float zon,zakOn;
+uniform sampler2D tS; uniform mat4 tM; uniform float tTijd,tDik; uniform vec4 tL[5],tKot; uniform vec3 tC[5],tZon;
 #ifdef BAKE_L
 ${spill}
 centroid varying vec2 vBuv; uniform sampler2D bakeMap,bakeDir;
-#else
+#elif !defined(BAKE_T)
 varying vec3 vSp;
 #endif
 #ifdef BAKE_V
@@ -52,7 +57,31 @@ float playerSun(vec3 p){
 }
 float playerAO(vec3 p,vec3 n){ float a=1.;
   for(int i=0;i<6;i++){ vec3 d=pSph[i].xyz-p; float l=max(length(d),pSph[i].w); a*=1.-.85*clamp(dot(n,d)/l*.6+.4,0.,1.)*pow(pSph[i].w/l,2.); } return a; }
+// ---- tuin ----
+float inKot(vec3 p){ return p.y<2.9&&p.x>tKot.x&&p.x<tKot.y&&p.z>tKot.z&&p.z<tKot.w?1.:0.; }
+float tDiep(vec3 p,float b){ vec3 c=(tM*vec4(p,1.)).xyz*.5+.5; float in_=step(max(abs(c.x-.5),abs(c.y-.5)),.498); return mix(1.,step(c.z-b,textureLod(tS,c.xy,0.).r),in_); }
+float tKorrel(){ return fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); }
+float tMaan(vec3 p){ vec3 c=(tM*vec4(p,1.)).xyz*.5+.5; float in_=step(max(abs(c.x-.5),abs(c.y-.5)),.498);
+  float a=tKorrel()*6.283,s=0.; vec2 r=vec2(cos(a),sin(a))*.0011; c.z-=.0007;
+  s+=step(c.z,textureLod(tS,c.xy+r*.28,0.).r); s+=step(c.z,textureLod(tS,c.xy-r*.5,0.).r); r=vec2(-r.y,r.x); s+=step(c.z,textureLod(tS,c.xy+r*.64,0.).r); s+=step(c.z,textureLod(tS,c.xy-r*.76,0.).r); r=vec2(r.x+r.y,r.y-r.x)*.707; s+=step(c.z,textureLod(tS,c.xy+r*.87,0.).r); s+=step(c.z,textureLod(tS,c.xy-r*.95,0.).r); return mix(1.,s/6.,in_); }
+vec3 tEen(vec4 L,vec3 C,vec3 p,vec3 n,float k){ vec3 l=L.xyz-p; float a2=dot(l,l),r=abs(L.w)+.001; l/=sqrt(a2+1e-6); float f=max(0.,1.-a2/(r*r)); return C*(max(0.,dot(n,l))*.88+.12)*f*f/(a2+.06)*((L.w<0.)==(k>.5)?1.:0.); }
+vec3 tLamp(vec3 p,vec3 n){ float k=inKot(p); return tEen(tL[0],tC[0],p,n,k)+tEen(tL[1],tC[1],p,n,k)+tEen(tL[2],tC[2],p,n,k)+tEen(tL[3],tC[3],p,n,k)+tEen(tL[4],tC[4],p,n,k); }
+vec3 tLucht(vec3 p,vec3 n){ return maan*mix(.03,.115,n.y*.5+.5)*(1.-.93*inKot(p))+tLamp(p,n); }
+float tDampen(vec3 q){ float w=textureLod(vlek,q.xz*.021+vec2(tTijd*.0021,tTijd*.0013),0.).r*.6+textureLod(vlek,q.xz*.071-vec2(tTijd*.0043,-tTijd*.002),0.).g*.4; return (.009+.15*smoothstep(.36,.74,w)*exp(-max(0.,q.y+.2)*1.5))*tDik*(1.-.85*inKot(q)); }
+vec3 tGloed(vec4 L,vec3 C,vec3 o,vec3 d,float a,float b,float ko){ vec3 l=L.xyz-o; float t=dot(l,d),dd=sqrt(max(.0016,dot(l,l)-t*t)); return C*.0062*tDik*(atan((b-t)/dd)-atan((a-t)/dd))/dd*max(0.,1.-dd/4.)*((L.w<0.&&ko<.5)||L.w==0.?0.:1.); }
+vec3 tMist(vec3 col,vec3 p){
+  vec3 o=cameraPosition,d=p-o; float L=length(d); d/=L; float a=0.,b=min(L,60.); if(o.z>-.3) a=(o.z+.3)/max(1e-4,-d.z); if(p.z>-.3) b=min(b,(-.3-o.z)/max(1e-4,d.z)); if(b<=a) return col;
+  float c=dot(d,tZon),fase=.35+2.6*pow(max(0.,c*.5+.5),7.),T=1.,j=tKorrel(); vec3 zij=vec3(0.);
+#ifdef TMIST
+  float st=(b-a)/float(TMIST); for(int i=0;i<TMIST;i++){ vec3 q=o+d*(a+st*(float(i)+j)); float e=exp(-tDampen(q)*st); zij+=T*(1.-e)*maan*(.014+.07*fase*mix(.35,1.,tDiep(q,.0009))*(1.-inKot(q))); T*=e; }
+  float ko=inKot(o); zij+=tGloed(tL[0],tC[0],o,d,a,b,ko)+tGloed(tL[1],tC[1],o,d,a,b,ko)+tGloed(tL[2],tC[2],o,d,a,b,ko)+tGloed(tL[3],tC[3],o,d,a,b,ko);
+#else
+  vec3 q=o+d*mix(a,b,.6); T=exp(-tDampen(q)*(b-a)); zij=(1.-T)*maan*(.014+.045*fase);
+#endif
+  return col*T+zij; }
 `;
+// zelfde mist en licht voor losse shaders (lucht, ruiten)
+export const tuinGL = '\n#define TMIST 5\nuniform sampler2D vlek,tS; uniform vec3 maan; uniform mat4 tM; uniform float tTijd,tDik; uniform vec4 tL[5],tKot; uniform vec3 tC[5],tZon;\n' + head.slice(head.indexOf('// ---- tuin ----'));
 const maps = `
 #if defined( RE_IndirectDiffuse )
  vec3 wN=normalize((vec4(normal,0.)*viewMatrix).xyz), wG=normalize((vec4(nonPerturbedNormal,0.)*viewMatrix).xyz);
@@ -68,6 +97,8 @@ const maps = `
  #endif
  #ifdef BAKE_P
   vec3 bE=pK; bD=vec3(0.);
+ #elif defined(BAKE_T)
+  vec3 bE=tLucht(vWp,wN)*tAo*playerAO(vWp,wG); bD=vec3(0.);
  #else
   bK=max(bK,vec3(0.)); vec3 bE=bK.x*maan+bK.y*lamp+bK.z*vSp;
   #ifdef DYN
@@ -100,17 +131,21 @@ const vuil = `#include <color_fragment>
    diffuseColor.rgb*=mix(vec3(1.),vec3(.52,.46,.38),clamp((m*.62+e*.75)*VUIL,0.,1.)); }
 #endif
 `;
-const spot = THREE.ShaderChunk.lights_fragment_begin.replace(/(#if \( NUM_DIR_LIGHTS > 0 \)[\s\S]*?)(RE_Direct\()/, '$1 directLight.color*=playerSun(vWp);\n$2')
+const spot = THREE.ShaderChunk.lights_fragment_begin.replace(/(#if \( NUM_DIR_LIGHTS > 0 \)[\s\S]*?)(RE_Direct\()/, '$1 directLight.color*=playerSun(vWp);\n#if defined(BAKE_P)||defined(DYN)\n if(vWp.z<-.3) directLight.color*=tMaan(vWp);\n#endif\n$2')
   // maan en zaklamp alleen uitrekenen waar ze kunnen schijnen
   .replace('directionalLight = directionalLights[ i ];', 'if(zon<.5) break;\n directionalLight = directionalLights[ i ];').replace('spotLight = spotLights[ i ];', 'if(zakOn<.5) break;\n spotLight = spotLights[ i ];')
   .replace(/#pragma unroll_loop_start\s*(for \( int i = 0; i < NUM_(DIR|SPOT)_LIGHTS)/g, '$1').replace(/UNROLLED_LOOP_INDEX/g, '0').replace(/\[ i \]/g, '[ 0 ]');
 const schaduw = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy \+ vogelDiskSample\( 0, 5[\s\S]*?\) \* 0\.2;/, 'shadow=0.; for(int y=0;y<4;y++)for(int x=0;x<4;x++) shadow+=texture(shadowMap,vec3(shadowCoord.xy+(vec2(x,y)-1.5)*texelSize*shadowRadius,shadowCoord.z)); shadow*=.0625;');
+const spotT = spot.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*;/, 'directLight.color*=tMaan(vWp+nonPerturbedWereld()*.03);');
+if (spotT === spot) console.error('tuin: maanlicht niet gevonden in de shader');
+// mode: 'T' tuin: alles wordt per punt uitgerekend; opt = { vert, frag, kop, ao, wind, sleutel }
 // mode: 'L' lightmap, 'V' per vertex, 'P' meetpunten (lichaam). eigen = uniforms van een bewegend voorwerp
 export function bakeify(mat, room, mode, eigen) {
-  const v = mat.userData.vuil; mat.defines = { ...mat.defines, ['BAKE_' + mode]: '' }; if (eigen && mode === 'V') mat.defines.DYN = ''; if (v && mode !== 'P') mat.defines.VUIL = v.toFixed(2);
-  const gl = mat.name === 'gloei';
+  const v = mat.userData.vuil; mat.defines = { ...mat.defines, ['BAKE_' + mode]: '' }; if (mode === 'T') mat.defines.TMIST = MOBIEL ? 3 : 4; if (eigen && mode === 'V') mat.defines.DYN = ''; if (v && mode !== 'P') mat.defines.VUIL = v.toFixed(2);
+  const gl = mat.name === 'gloei', T = mode === 'T' ? { ao: 'mix(.45,1.,smoothstep(-.2,.55,vWp.y))', ...eigen } : null; if (T) eigen = null;
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, shared, eigen || roomU[room]);
+    Object.assign(s.uniforms, shared, eigen || roomU[room]); if (T?.uniforms) Object.assign(s.uniforms, T.uniforms);
+    if (T) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float tTijd,wSterk,wHoog;\n' + (T.vkop || '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (T.vert || ''));
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 varying vec3 vWp;
 #ifdef VUIL
@@ -121,14 +156,18 @@ attribute vec3 bakeE; attribute vec3 bakeD; centroid varying vec3 vBE; centroid 
 #endif
 #ifdef BAKE_L
 attribute vec2 bakeUv; centroid varying vec2 vBuv;
-#else
+#elif !defined(BAKE_T)
 ${spill}
 varying vec3 vSp;
 #endif
 #if defined(BAKE_P)||defined(DYN)
 attribute float ao; varying float vAo;
 #endif`).replace('#include <project_vertex>', `#include <project_vertex>
+#ifdef USE_INSTANCING
+vWp=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+#else
 vWp=(modelMatrix*vec4(transformed,1.)).xyz;
+#endif
 #ifdef VUIL
 vGn=objectNormal;
 #endif
@@ -137,16 +176,17 @@ vBE=bakeE; vBD=bakeD;
 #endif
 #ifdef BAKE_L
 vBuv=bakeUv;
-#else
+#elif !defined(BAKE_T)
 vSp=spillC(vWp);
 #endif
 #if defined(BAKE_P)||defined(DYN)
 vAo=ao;
 #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', schaduw).replace('#include <common>', '#include <common>\n' + head + (v ? '\n#ifdef VUIL\nvarying vec3 vGn;\n#endif\n' : ''))
-      .replace('#include <color_fragment>', vuil).replace('#include <lights_fragment_begin>', spot).replace('#include <lights_fragment_maps>', maps);
+      .replace('#include <color_fragment>', vuil).replace('#include <lights_fragment_begin>', T ? spotT : spot).replace('#include <lights_fragment_maps>', maps).replace('#include <fog_fragment>', 'if(cameraPosition.z<-.3||vWp.z<-.3) gl_FragColor.rgb=tMist(gl_FragColor.rgb,vWp);');
+    if (T) { s.fragmentShader = s.fragmentShader.replace('#include <common>\n', '#include <common>\nfloat tAo=1.;\n').replace('void main() {', (T.kop || '') + '\n#define nonPerturbedWereld() normalize((vec4(nonPerturbedNormal,0.)*viewMatrix).xyz)\nvoid main() {\n tAo=' + T.ao + ';\n'); if (T.frag) s.fragmentShader = T.frag(s.fragmentShader); }
     if (gl) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=gloed;');
   };
-  mat.customProgramCacheKey = () => 'bake' + mode + !!eigen + (v ? v.toFixed(2) : '') + gl;
+  mat.customProgramCacheKey = () => 'bake' + mode + (T?.sleutel || '') + !!eigen + (v ? v.toFixed(2) : '') + gl;
   return mat;
 }

@@ -248,7 +248,28 @@ export const NIEUW = Missie => {
     breek(i) { const e = [...(this.s.e || [0, 0, 0, 0, 0])], p = this.E[i].p; e[i] = 1; this.klank('ei', p); this.klank('spinSis', p); this.B.fx.bloed(p, V(0, 1, 0), 20); this.B.fx.pluim(p, 10, { kleur: [.55, .5, .3, .5], snel: .7, grootte: .12 }); this.deel({ e }); this.toon(); if (e.every(Boolean)) this.zeg('Alle eieren zijn kapot. De Broedmoeder staat er alleen voor.', 5); }
     update(dt) { const t = performance.now() / 1000; this.E.forEach((x, i) => { if (!x.m.mesh.visible) return; const k = 1 + Math.sin(t * 2.2 + i * 1.7) * .035; x.m.mesh.scale.set(k, 2 - k, k); x.m.mesh.updateMatrixWorld(); x.m.gloed(.12 + Math.sin(t * 2.2 + i * 1.7) * .07); }); }
   }
-  return { klok: Klok, maal: Maal, beeld: Beeld, radio: Radio, oven: Oven, ogen: Ogen, lied: Lied, graf: Graf, hart: Hart, uit: Uit, bad: Bad, portret: Portret, eieren: Eieren };
+  // ===== Tuin: haal boven wat er in de put ligt =====
+  class Put extends Op {
+    maak() { const W = this.W = this.B.world.tuin; if (!W?.kruk) return; this.p = W.put;
+      this.punt({ p: W.kruk, r: .3, max: 2.3, houd: 2.2, aan: () => !this.s.d, tekst: () => ['E', 'De emmer laten zakken'], klaar: () => { this.klank('kraak', W.kruk, 1.6, .16, .7); this.deel({ d: 1 }); this.neer = 5; } });
+      this.punt({ p: W.kruk, r: .3, max: 2.3, houd: 3.4, aan: () => !!this.s.d && !this.klaar && W.emmerDiep > 3.9, tekst: () => ['E', 'De emmer ophijsen (iets trekt terug)'], klaar: () => { this.deel({ k: 1 }); this.klank('kraak', W.kruk, 2.2, .2, .6); this.klank('geestKrijs', this.p); this.B.fx.schud(.7); this.B.fx.pluim(this.p, 16, { kleur: [.2, .24, .24, .4], snel: .9, grootte: .16 }); this.zeg('Er hing iets aan de emmer. Het is losgelaten. Wat het vasthield, ligt naast de put.', 6); this.beloon(this.vloerBij(this.p.x + 1.25, this.p.z + .55, -.1)); } }); }
+    get tip() { return !this.s.d ? 'Laat de emmer zakken in de put (tuin, door de achterdeur in de hal)' : 'Wacht op de plons, en hijs de emmer weer op' }
+    stop() { super.stop(); if (this.W) this.W.emmerDoel = 0; }
+    update() { const W = this.W; if (!W?.kruk) return; W.emmerDoel = this.s.d && !this.s.k ? 4.1 : 0; if (this.s.d && !this.plons && W.emmerDiep > 4) { this.plons = 1; const p = V(this.p.x, this.p.y - 2.5, this.p.z); this.B.player.audio?.plons(p.toArray()); this.B.player.audio?.fluister(p.toArray()); } if (!this.s.d) this.plons = 0; this.zie(this.p, 'Het touw van de put staat strak. Er hangt iets aan, diep beneden.', 3.5); }
+  }
+
+  // ===== Tuin: vier graflichten, van het oudste graf naar het jongste =====
+  class Graflicht extends Op {
+    maak() { const T = this.B.world.tuin; if (!T) return; this.G = [[14.8, -22.2, .1, 'Margriet'], [14.7, -25.4, .05, 'Elias'], [16.5, -22.5, -.06, 'Jozef'], [16.6, -28.6, 0, 'de onbekende']].map(([x, z, ry, naam], i) => { const c = Math.cos(ry), s = Math.sin(ry), X = x + s * .36 - c * .27, Z = z + c * .36 + s * .27, y = floorAt(X, Z, .5, 2) ?? -.17, b = new Bouw(); b.zet(cil(.045, .05, .012, 18), 'ijzer', 0, .006, 0); b.zet(cil(.04, .036, .1, 18), [0x6a0a08, .12, 0, 0], 0, .062, 0); b.zet(ring(.041, .004, 20), 'messing', 0, .112, 0); b.zet(kegel(.044, .03, 18), 'messing', 0, .142, 0); b.zet(bol(.008, 8), 'messing', 0, .16, 0); const m = this.model(b, { seed: i * .2 }), vl = this.vlam(X, y + .085, Z, 'TUIN'); vl.scale.set(.05, .09, 1); vl.renderOrder = 7; const o = { m, vl, naam, X, y, Z, p: V(X, y + .1, Z) }; this.punt({ p: o.p, r: .16, max: 2.2, aan: () => !this.klaar && !(this.s.l || []).includes(i), tekst: () => ['E', 'Graflicht van ' + naam + ' aansteken'], druk: () => this.steek(i) }); return o; }); }
+    get tip() { return `Steek de graflichten aan op het kerkhof (tuin), van het oudste graf naar het jongste (${(this.s.l || []).length}/4)`; }
+    start(s) { super.start(s); this.toon(); } zet(s) { super.zet(s); this.toon(); }
+    toon() { this.G?.forEach((g, i) => { g.m.plaats(g.X, g.y, g.Z, i, 'TUIN'); g.m.mesh.visible = this.aan; g.vl.visible = this.aan && (this.s.l || []).includes(i); }); }
+    stop() { super.stop(); this.G?.forEach(g => g.vl.visible = false); }
+    steek(i) { const g = this.G[i], l = [...(this.s.l || [])]; this.klank('lucifer', g.p); if (i !== l.length) { this.deel({ l: [] }); this.toon(); this.klank('kaarsUit', g.p); this.klank('giechel', V(g.X, 1, g.Z - 1.5)); this.zeg('Een windstoot. Alle lichtjes gaan uit. Dit graf was nog niet aan de beurt.', 5); return; } l.push(i); const k = l.length === 4 ? 1 : 0; this.deel({ l, k }); this.toon(); if (!k) { if (l.length === 2) this.klank('steenSchuif', V(18, 0, -26)); return; } this.klank('steenSchuif', g.p); this.klank('fluister', g.p); this.B.fx.schud(.35); for (const q of this.G) this.B.fx.pluim(q.p, 8, { kleur: [.3, .32, .36, .35], snel: .4, grootte: .2, leven: 2.5 }); this.zeg('De grond zucht. Iemand legt iets op het graf neer.', 5); this.beloon(this.vloerBij(g.X + .3, g.Z + .5, g.y)); }
+    update(dt) { if (!this.G) return; const t = performance.now() / 1000; this.G.forEach((g, i) => { if (g.vl.visible) { const f = 1 + Math.sin(t * 13 + i) * .12; g.vl.scale.set(.05 * f, .09 * (2 - f), 1); if (Math.random() < dt * 3) this.B.fx.flits(g.p, [1.4, .35, .12], .5, .3); } }); this.zie(this.G[0].p, 'Op vier graven staat een gedoofd lichtje. De jaartallen op de zerken…', 3); }
+  }
+
+  return { put: Put, graflicht: Graflicht, klok: Klok, maal: Maal, beeld: Beeld, radio: Radio, oven: Oven, ogen: Ogen, lied: Lied, graf: Graf, hart: Hart, uit: Uit, bad: Bad, portret: Portret, eieren: Eieren };
 };
 
 // aanwijzingen voor de opdrachten die er al waren

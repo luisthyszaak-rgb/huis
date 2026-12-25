@@ -36,6 +36,8 @@ export class Spel {
       if (it.act?.beweegt || it.mesh.material.name === 'web' || it.mesh.material.name === 'gloei') continue; if (it.geest && !it.act) continue;
       const g = grof(it.mesh.geometry, it.mesh.matrixWorld, .004), k = it.act ? it.act : it.room; if (!bak.has(k)) bak.set(k, { P: [], I: [], n: 0 }); const b = bak.get(k); b.P.push(g.P); b.I.push(g.I.map(i => i + b.n)); b.n += g.P.length / 3; if (++n % 400 === 0) await new Promise(r => setTimeout(r));
     }
+    // tuin: grond en botsblokken
+    { const G = world.tuin.grondfysica; tri(G.P, G.I); for (const [a, b, c, d, e, f] of world.tuin.T.boxes) W.createCollider(RAPIER.ColliderDesc.cuboid((b - a) / 2, (f - e) / 2, (d - c) / 2).setTranslation((a + b) / 2, (e + f) / 2, (c + d) / 2).setCollisionGroups(groep(VAST, LOS | VAST | DEUR)).setFriction(.75).setRestitution(.1), basis); const K = world.tuin.kot; W.createCollider(RAPIER.ColliderDesc.cuboid((K.X1 - K.X0) / 2, .1, (K.Z1 - K.Z0) / 2).setTranslation((K.X0 + K.X1) / 2, -.145, (K.Z0 + K.Z1) / 2).setCollisionGroups(groep(VAST, LOS | VAST | DEUR)), basis); this.player.tuin(world.tuin.T.boxes, world.tuin.leefBoxen); }
     const plak = (L, T) => { const o = new T(L.reduce((s, a) => s + a.length, 0)); let i = 0; for (const a of L) { o.set(a, i); i += a.length; } return o; };
     for (const [k, b] of bak) tri(plak(b.P, Float32Array), plak(b.I, Uint32Array), typeof k === 'string' ? null : k);
     for (const a of world.house.acts) if (!a.beweegt) { const b = bak.get(a); if (b) { const B = new THREE.Box3(); for (const p of b.P) for (let i = 0; i < p.length; i += 3) B.expandByPoint(v.set(p[i], p[i + 1], p[i + 2])); a.box = B; } }
@@ -64,7 +66,7 @@ export class Spel {
     // muis: klikken en vasthouden pakt een ding, loslaten gooit het met de vaart van je zwaai
     addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || !this.player.locked || e.button !== 0 || this.player.neer) return; if (this.vast) { if (!this.muis) this.gooi(); return; } const f = this.richt(); if (!f || f.act.type !== 'los') return; if (this.groot(f.act)) this.sleepBegin(f.act.d, f.p); else { this.pak(f.act.d); this.muis = !!this.vast; } });
     addEventListener('pointerup', e => { if (e.pointerType === 'touch' || e.button !== 0) return; if (this.muis) { this.muis = false; this.laatLos(true); } if (this.sleep) this.sleepEind(); });
-    this.licht(new Set(Object.keys(ROOMS)), true);
+    for (const d of this.ding) if (d.room === 'TUIN') d.mv = 1; this.licht(new Set([...Object.keys(ROOMS), 'TUIN']), true);
   }
 
   // ---- botsen met jou ----
@@ -214,7 +216,7 @@ export class Spel {
   }
   volg(d, dt) { // stand uit de natuurkunde naar het beeld
     if (d.op) { const o = d.op; o.t = Math.min(1, o.t + dt / .75); const s = zacht(o.t); v.lerpVectors(o.p0, o.p1, s); v.y += Math.sin(s * Math.PI) * .12; d.lijf.setTranslation(v, true); d.lijf.setRotation(q.slerpQuaternions(o.q0, o.q1, s), true); if (o.t === 1) { d.op = null; d.lijf.setBodyType(RAPIER.RigidBodyType.Dynamic, true); d.lijf.setLinvel({ x: 0, y: 0, z: 0 }, true); d.lijf.setAngvel({ x: 0, y: 0, z: 0 }, true); this.klink('klap', d.p.toArray(), .3, d.stof, 8); } }
-    const p = d.lijf.translation(), r = d.lijf.rotation(); if (p.y < -2.75 || p.y > 9.8 || p.x < 0 || p.x > 13 || p.z < 0 || p.z > 10 || !isFinite(p.x)) { if (this.vast === d) this.laatLos(); d.lijf.setTranslation(d.c, true); d.lijf.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); d.lijf.setLinvel({ x: 0, y: 0, z: 0 }, true); d.lijf.setAngvel({ x: 0, y: 0, z: 0 }, true); return; }
+    const p = d.lijf.translation(), r = d.lijf.rotation(); if (p.y < -2.75 || p.y > 9.8 || p.z > 10 || (p.z < -.3 ? p.x < -9 || p.x > 23 || p.z < -30 || p.y < -1.8 : p.x < 0 || p.x > 13) || !isFinite(p.x)) { if (this.vast === d) this.laatLos(); d.lijf.setTranslation(d.c, true); d.lijf.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); d.lijf.setLinvel({ x: 0, y: 0, z: 0 }, true); d.lijf.setAngvel({ x: 0, y: 0, z: 0 }, true); return; }
     d.p.set(p.x, p.y, p.z); d.q.set(r.x, r.y, r.z, r.w); this.beeld(d);
     if (d !== this.vast && d.vrij && this.t > d.vrij && Math.hypot(p.x - this.player.pos.x, p.z - this.player.pos.z) > STRAAL + .1) { d.vrij = 0; for (const c of d.col) c.setCollisionGroups(groep(LOS, VAST | LOS | SPELER | DEUR)); }
     if (d === this.vast || d.op) return; const l = d.lijf.linvel(), an = d.lijf.angvel(), sn = Math.hypot(l.x, l.y, l.z); d.duur = sn > .4 ? 0 : (d.duur || 0) + dt; const soepel = 1 + Math.max(0, d.duur - 2) * .8; d.stil = sn < .035 * soepel && Math.hypot(an.x, an.y, an.z) < .12 * soepel ? d.stil + dt : 0; /* trilt het na, dan steeds sneller tevreden */ if (sn > .25) this.wek(d, .035); if (d.lijf.isSleeping() || d.stil > .7) return this.vastzetten(d);

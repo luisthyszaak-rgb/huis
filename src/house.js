@@ -1,11 +1,12 @@
 // Bouwt het hele huis: muren, trappen, ramen en alle meubels. Alles wat kan bewegen krijgt een 'act' (actie).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { verklein } from './zuinig.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { oudeMats, texturesReady, rnd } from './mats.js';
 import { V, loft, bevelBox, twoSided, chartQuads } from './geo.js';
-import { ROOMS, WINDOWS, DOORS, STAIRS, GAT, NOK } from './plan.js';
+import { ROOMS, WINDOWS, DOORS, TUINDEUR, STAIRS, GAT, NOK, tuinY } from './plan.js';
 import { inrichten } from './inrichting.js';
 
 const UP = V(0, 1, 0), M4 = THREE.Matrix4;
@@ -21,8 +22,8 @@ const PARTS = {
 const MODELS = `Sofa_01 ArmChair_01 Rockingchair_01 GothicBed_01 old_bed_frame vintage_day_bed GothicCabinet_01 GothicCommode_01 ClassicConsole_01 ClassicNightstand_01 vintage_cabinet_01 painted_wooden_cabinet painted_wooden_cabinet_02 painted_wooden_nightstand painted_wooden_chair_01 painted_wooden_table WoodenTable_01 WoodenChair_01 SchoolDesk_01 SchoolChair_01 wooden_bookshelf_worn wooden_display_shelves_01 gothic_coffee_table gothic_statue Ottoman_01 vintage_wooden_drawer_01 treasure_chest vintage_grandfather_clock_01 Television_01 Chandelier_01 lantern_chandelier_01 vintage_oil_lamp brass_candleholders Lantern_01 industrial_wall_sconce marble_bust_01 mantel_clock_01 horse_statue_01 bull_head fancy_picture_frame_01 fancy_picture_frame_02 hanging_picture_frame_01 standing_picture_frame_01 old_gas_mask wheelchair_01 vintage_suitcase barrel_stove spinning_wheel_01 wooden_barrels_01 wine_barrel_01 wooden_crate_01 wooden_crate_02 cardboard_box_01 wooden_bucket_01 metal_tool_chest metal_toolbox hatchet crowbar_01 handsaw_wood wooden_ladder wooden_broom tea_set_01 brass_goblets brass_pot_01 wooden_stool_01 antique_ceramic_vase_01 brass_vase_01 brass_vase_03 rubber_duck_toy carved_wooden_elephant worn_metal_rack wicker_basket_02 can_rusted round_wooden_table_01 caged_hanging_light vintage_crutches_01 Ukulele_01 Camera_01 vintage_radio_transceiver bench_vice_01 vintage_microscope painted_wooden_shelves dining_table electric_stove wooden_cutting_board vintage_electric_kettle jug_01 pot_enamel_01 brass_pan_01 wine_bottles_01 wooden_bowl_01 ceramic_vase_01 ceramic_vase_03 alarm_clock_01 wall_clock ornate_mirror_01 wicker_basket_01`.split(/\s+/);
 
 export async function buildHouse() {
-  const M = oudeMats(), loader = new GLTFLoader(), models = {}; let k = 0;
-  const load = async () => { while (k < MODELS.length) { const n = MODELS[k++]; models[n] = (await loader.loadAsync(`./assets/models/${n}/${n}.licht.gltf`)).scene; } };
+  const M = oudeMats(), loader = new GLTFLoader(), models = {}, NAMEN = [...MODELS, 'garden_gnome', 'concrete_cat_statue', 'wooden_lantern_01']; let k = 0;
+  const load = async () => { while (k < NAMEN.length) { const n = NAMEN[k++]; models[n] = await verklein((await loader.loadAsync(`./assets/models/${n}/${n}.licht.gltf`)).scene); } };
   await Promise.all([...Array.from({ length: 6 }, load), texturesReady()]);
   const charts = [], items = [], colliders = [], blockers = [], glass = [], mirrors = [], acts = [];
   let act = null, basis = new M4(), kamer = 'HAL';
@@ -248,5 +249,16 @@ export async function buildHouse() {
   // losse spullen liggen zoals de natuurkunde ze heeft neergelegd
   const rustpos = await fetch('./assets/rust.json').then(r => r.ok ? r.json() : {}).catch(() => ({})), gedaan = new Set();
   for (const it of items) { const a = it.act, q = a && a.type === 'los' && rustpos[a.id]; if (!q || q.n !== a.naam) continue; const D = new M4().fromArray(q.m); const w = D.clone().multiply(it.mesh.matrixWorld); it.mesh.removeFromParent(); it.mesh.matrixAutoUpdate = false; it.mesh.matrix.copy(w); it.mesh.matrixWorld.copy(w); if (!gedaan.has(a)) { gedaan.add(a); a.P0.premultiply(D); } }
-  return { M, charts, items, colliders, glass, mirrors, blocker, acts };
+  // ---------- tuin: deur en losse spullen, niet meegerekend in het vaste licht ----------
+  const nVast = items.length, d = TUINDEUR;
+  in_('HAL', () => { const [a0, a1] = d.a, h = d.y[1], w = a1 - a0 - .008, L = AFW.HAL.lijst; for (const x of [a0 - .05, a1 + .037]) box(L, [x < 7 ? .1 : .074, h, .024], [x, h / 2, .011], { r: .006 }); box(L, [a1 - a0 + .2, .12, .034], [(a0 + a1) / 2 - .012, h + .06, .011], { r: .008 });
+    const P0 = basis.clone().multiply(new M4().makeTranslation(a1, .008, -.026)).multiply(new M4().makeRotationY(Math.PI)), test = V(Math.cos(.1), 0, -Math.sin(.1)).transformDirection(P0), zin = Math.sign(test.z) === 1 ? 1 : -1;
+    doe({ type: 'draai', deur: 'tuin', sides: d.sides, nas: 2, kant: 'HAL', P0, as: [0, 1, 0], hoek: zin * 1.62, naam: 'Achterdeur', beweegt: true, breed: w }, () => { const b = basis; basis = P0.clone(); paneelDeur(w, h - .012, 'plank'); basis = b; }); });
+  in_('TUIN', () => { const los = (m, x, z, deg, y, o) => put(m, x, tuinY(x, z) + y, z, deg, { prop: 'klein', ...o });
+    for (const [x, z, deg] of [[-4.9, -25.2, 109], [-3.9, -28.1, 32], [-.9, -28, -40], [-.1, -25.6, -99], [-2.2, -23.4, 188], [5.6, -6.4, 150], [9.4, -14.6, 20]]) los('garden_gnome', x, z, deg, .004, { naam: 'Tuinkabouter', massa: 3, kabouter: true });
+    for (const [x, z, deg] of [[9.35, -.62, 200], [16.05, -22.9, 20], [-1.0, -9.35, 60]]) los('concrete_cat_statue', x, z, deg, x < 0 ? .5 : .004, { naam: 'Stenen kat', massa: 2.5 });
+    los('wooden_lantern_01', 14.9, -11.6, 30, .004, { naam: 'Houten lantaarn', massa: 1.2 }); los('wooden_lantern_01', 1.6, -26.2, 100, .004, { naam: 'Houten lantaarn', massa: 1.2 });
+    los('brass_goblets', -7.24, -17.55, 40, .93, { naam: 'Offerbeker', massa: .5 }); los('Lantern_01', 20.2, -23.2, 10, .004, { naam: 'Lantaarn', massa: .8 }); });
+  const extra = items.splice(nVast);
+  return { M, models, extra, charts, items, colliders, glass, mirrors, blocker, acts };
 }

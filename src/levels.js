@@ -38,4 +38,4 @@ export const AANTAL_LEVELS = LEVELS.length;
 export const level = nr => LEVELS[Math.max(1, Math.min(AANTAL_LEVELS, nr)) - 1];
 export const HOOFD = LEVELS.map(l => l.opdracht);
 // extra opdrachten die in elk level kunnen opduiken; [vanaf level, vast wapen of -1 voor iets kostbaars]
-export const EXTRA = { kluis: [1, -1], pop: [1, -1], speeldoos: [1, -1], kaarsen: [2, -1], sleutels: [2, -1], nest: [3, -1], bad: [4, w('harpoen')], portret: [5, w('boog')] };
+export const EXTRA = { put: [1, -1], graflicht: [2, -1], kluis: [1, -1], pop: [1, -1], speeldoos: [1, -1], kaarsen: [2, -1], sleutels: [2, -1], nest: [3, -1], bad: [4, w('harpoen')], portret: [5, w('boog')] };

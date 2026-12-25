@@ -19,6 +19,20 @@ export const ROOMS = {
   K2: R(7.95, 13, 0, 6.85, -2.6, 2.3, 'Stookkelder', 'steen'),
 };
 export const RID = Object.keys(ROOMS);
+// De tuin achter het huis: telt mee als kamer, maar zit niet in de vaste lichtberekening (daarom niet in de lijst hierboven).
+export const TUIN = { x0: -9, x1: 23, z0: -30, z1: -.3, kot: [-7.6, -3, -20, -16.2], pad: [[7.3, -.6], [7.5, -4], [6.6, -8], [6.9, -13], [8.6, -18], [8.9, -24], [8, -30]], paden: [[[6.7, -9.5], [3.5, -12.5], [.5, -15.6], [-2.6, -17.6]], [[7.4, -15], [10.5, -16.6], [14.2, -18.2], [15.6, -20]], [[6.8, -11], [9.5, -11.6], [12, -11.4]]] };
+Object.defineProperty(ROOMS, 'TUIN', { value: R(TUIN.x0, TUIN.x1, TUIN.z0, TUIN.z1, 0, 30, 'Tuin', 'gras'), enumerable: false });
+const vloei = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export function opPad(x, z) { let b = 1e9; for (const P of [TUIN.pad, ...TUIN.paden]) for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], [bx, bz] = P[i], dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); b = Math.min(b, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return b; }
+let TH = null; const TN = [81, 76], TS = .4;
+export function tuinY(x, z) { // hoogte van de grond, uit een raster
+  if (!TH) { TH = new Float32Array(TN[0] * TN[1]); for (let j = 0; j < TN[1]; j++) for (let i = 0; i < TN[0]; i++) TH[j * TN[0] + i] = grondY(TUIN.x0 + i * TS, TUIN.z0 + j * TS); }
+  const u = Math.min(TN[0] - 1.001, Math.max(0, (x - TUIN.x0) / TS)), v = Math.min(TN[1] - 1.001, Math.max(0, (z - TUIN.z0) / TS)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * TN[0] + i; return a + b < 1 ? TH[k] + (TH[k + 1] - TH[k]) * a + (TH[k + TN[0]] - TH[k]) * b : TH[k + TN[0] + 1] + (TH[k + TN[0]] - TH[k + TN[0] + 1]) * (1 - a) + (TH[k + 1] - TH[k + TN[0] + 1]) * (1 - b);
+}
+function grondY(x, z) {
+  const K = TUIN.kot, bij = Math.hypot(Math.max(K[0] - x, 0, x - K[1]), Math.max(K[2] - z, 0, z - K[3])), vlak = vloei(2.5, 7, -z) * vloei(.2, 2.6, bij), b = Math.sin(x * .41 + 1.3) * Math.cos(z * .37) * .075 + Math.sin(x * .93 - z * .71) * .035 + Math.cos(x * .22 + z * .53 + 2) * .05;
+  return -.17 + b * vlak * (.45 + .55 * vloei(.4, 1.6, opPad(x, z))) - .4 * vloei(1.15, .5, Math.hypot((x - 18.4) / 2.5, (z + 7.6) / 1.9));
+}
 export const NOK = { x: 6.5, knie: 1.0, top: 3.5 }; // dakvorm van de zolder
 
 const el = 33 * Math.PI / 180, az = 128 * Math.PI / 180;
@@ -54,6 +68,8 @@ export const DOORS = [
   D('zak', ['ZOL', 'ZAK'], 'x', 8.6, 9.5, [7.6, 7.75], 0, 1, { h: 2 }),
   D('k2', ['K2', 'K1'], 'x', 10, 10.9, [6.85, 7], 1, 1, { h: 2 }),
 ];
+// de achterdeur naar de tuin: apart, want het huis is berekend zonder deze deur
+export const TUINDEUR = D('tuin', ['TUIN', 'HAL'], 'x', 6.88, 7.72, [-.3, 0], 1, 1);
 // vaste openingen: trapgaten en de voet van de keldertrap; [x0,x1,y0,y1,z0,z1]
 export const GAT = [6.8, 7.8, 3, 7];
 export const OPENINGS = [
@@ -64,6 +80,7 @@ export const OPENINGS = [
 export const PORTALS = [
   ...DOORS.map(d => ({ id: d.id, deur: d, sides: d.sides, box: d.ax === 'x' ? [...d.a, ...d.y, ...d.p] : [...d.p, ...d.y, ...d.a] })),
   ...OPENINGS,
+  { id: 'tuin', deur: TUINDEUR, sides: TUINDEUR.sides, box: [...TUINDEUR.a, ...TUINDEUR.y, ...TUINDEUR.p] },
 ];
 export const buren = r => PORTALS.filter(p => p.sides.includes(r)).map(p => p.sides[p.sides[0] === r ? 1 : 0]);
 
@@ -84,13 +101,16 @@ export const ZONES = [
   [5.2, 13, 7, 10, -2.6], [7.95, 13, 0, 6.85, -2.6], [6.86, 7.79, 2.85, 3.25, 0], [6.86, 7.79, 6.85, 7.05, -2.6],
   [6.82, 7.79, 3, 7.02, [7, 0, 3, 3.2]], [6.82, 7.79, 3, 7.02, [7, 3.2, 3, 6.2]], [6.86, 7.79, 3.2, 6.9, [6.89, -2.6, 3.25, 0]],
   ...DOORS.map(d => { const [a, b] = d.ax === 'x' ? [d.a, [d.p[0] - .1, d.p[1] + .1]] : [[d.p[0] - .1, d.p[1] + .1], d.a]; return [...a, ...b, d.y[0]]; }),
+  [6.88, 7.72, -.4, .1, 0], [6.5, 8.1, -.8, -.3, -.02], [TUIN.kot[0] + .1, TUIN.kot[1] - .1, TUIN.kot[2] + .1, TUIN.kot[3] - .1, -.04], [TUIN.x0, TUIN.x1, TUIN.z0, TUIN.z1, tuinY],
 ];
-export function zoneY([x0, x1, z0, z1, y], z) { if (typeof y === 'number') return y; const t = Math.min(1, Math.max(0, (z - y[0]) / (y[2] - y[0]))); return y[1] + t * (y[3] - y[1]); }
+export function zoneY([x0, x1, z0, z1, y], z, x) { if (typeof y === 'number') return y; if (typeof y === 'function') return y(x, z); const t = Math.min(1, Math.max(0, (z - y[0]) / (y[2] - y[0]))); return y[1] + t * (y[3] - y[1]); }
 // vloerhoogte onder een punt, dicht bij de huidige hoogte; null = daar kun je niet staan
 export function floorAt(x, z, y, marge = .42) {
-  let best = null, bd = marge; for (const q of ZONES) { if (x < q[0] || x > q[1] || z < q[2] || z > q[3]) continue; const h = zoneY(q, z), d = Math.abs(h - y); if (d < bd) { bd = d; best = h; } } return best;
+  if (z < -.8) { if (x < TUIN.x0 || x > TUIN.x1 || z < TUIN.z0) return null; const K = TUIN.kot, h = x > K[0] + .1 && x < K[1] - .1 && z > K[2] + .1 && z < K[3] - .1 ? -.04 : tuinY(x, z); return Math.abs(h - y) < marge ? h : null; }
+  let best = null, bd = marge; for (const q of ZONES) { if (x < q[0] || x > q[1] || z < q[2] || z > q[3]) continue; const h = zoneY(q, z, x), d = Math.abs(h - y); if (d < bd) { bd = d; best = h; } } return best;
 }
 export function roomAt(x, y, z) { // y = hoogte van het punt zelf
+  if (z < -.15) return 'TUIN';
   if (x > 6.84 && x < 7.81 && z > 2.95 && z < 7.02) { // trapkoker
     if (y < 2.9 - (z - 3) * .8 + .02) return 'KT'; return y < 3.1 ? 'HAL' : y < 6.1 ? 'OVL' : 'ZOL';
   }

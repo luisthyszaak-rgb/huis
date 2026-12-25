@@ -1,7 +1,7 @@
 // Welke kamers zijn zichtbaar? Vanuit de kamer van de camera door alle openstaande deuren en trapgaten kijken.
 import * as THREE from 'three';
 import { PORTALS, RID } from './plan.js';
-const bij = {}; for (const r of RID) bij[r] = PORTALS.filter(p => p.sides.includes(r));
+const bij = {}; for (const r of [...RID, 'TUIN']) bij[r] = PORTALS.filter(p => p.sides.includes(r));
 const v = new THREE.Vector4(), pv = new THREE.Matrix4();
 export function zichtbaar(camera, kamer, openheid) {
   camera.updateMatrixWorld(); pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); const c = camera.position, zie = new Set([kamer]);

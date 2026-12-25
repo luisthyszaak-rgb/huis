@@ -4,7 +4,7 @@ import { LEVELS, AANTAL_LEVELS, HOOFD, EXTRA, WEZENS, WAPEN_IDS, level } from '.
 export const MAX = 8;
 const eindig = (a, n) => Array.isArray(a) && a.length === n && a.every(x => Number.isFinite(x)), rond = x => Math.round(x * 1e4) / 1e4;
 const GELUID = new Set(['zap', 'harpoen', 'kassa', 'slot', 'klok', 'snaar', 'bons', 'spoel', 'bel', 'klap', 'pak', 'gooi', 'kraak', 'knop', 'lucifer', 'stof', 'zit', 'taser', 'stroom', 'schot', 'zwaai', 'raakVlees', 'kluisOpen', 'kettingen', 'hoest', 'speeldoos', 'scheur', 'giechel', 'geestKrijs', 'spinSis', 'kaarsUit', 'sleutel', 'breek', 'krijsLang', 'brul', 'storm', 'vreet', 'slotOpen', 'steen', 'hartslag', 'noot', 'flitsKlik', 'graaf', 'dirigent', 'ei', 'sis']);
-const inHuis = p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) && p[0] > -.5 && p[0] < 13.5 && p[1] > -3 && p[1] < 10 && p[2] > -.5 && p[2] < 10.5;
+const inHuis = p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) && p[1] > -3 && p[1] < 10 && (p[2] > -.5 ? p[0] > -.5 && p[0] < 13.5 && p[2] < 10.5 : p[0] > -9.5 && p[0] < 23.5 && p[2] > -30.5); // huis of tuin
 
 // Een ronde: waardevolle spullen naar de kist brengen tot het doelbedrag gehaald is. Schade kost geld, breekbare dingen kunnen kapot.
 class Ronde {
