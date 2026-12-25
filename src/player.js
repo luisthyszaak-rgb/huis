@@ -1,0 +1,65 @@
+// Besturing vanuit het oog: lopen, rennen, hurken, traplopen, botsen met muren, meubels en losse spullen, gaan zitten.
+import * as THREE from 'three';
+import { ROOMS, floorAt, roomAt } from './plan.js';
+import { Geluid } from './geluid.js';
+
+export const R = .24, EYE = 1.46, HURK = .42; // straal van je lichaam, ooghoogte
+const START = { x: 6.1, y: 0, z: 8.9, yaw: 0 };
+export class Player {
+  constructor(camera, el, boxes) {
+    Object.assign(this, { camera, el, boxes, los: [], pos: new THREE.Vector3(START.x, START.y, START.z), vel: new THREE.Vector3(), yaw: START.yaw, pitch: -.04, phase: 0, gait: 0, keys: new Set(), locked: false, crouch: 0, bodyYaw: START.yaw, ogen: START.y + EYE, zit: null, zitT: 0, speed: 0 });
+    addEventListener('keydown', e => { this.keys.add(e.code); if (this.locked && /^(Arrow|Space|Control|Tab)/.test(e.code)) e.preventDefault(); });
+    addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
+    document.addEventListener('pointerlockchange', () => { const on = document.pointerLockElement === el; if (this.locked && !on && !this.drag) { this.locked = false; this.keys.clear(); this.onUnlock?.(); } else if (on) this.locked = true; });
+    let held = false; el.addEventListener('pointerdown', () => held = true); addEventListener('pointerup', () => held = false);
+    addEventListener('mousemove', e => { if (!this.locked || (this.drag && !held)) return; const s = .0021; this.yaw -= Math.max(-150, Math.min(150, e.movementX)) * s; this.pitch = Math.max(-1.42, Math.min(1.42, this.pitch - Math.max(-150, Math.min(150, e.movementY)) * s)); });
+    addEventListener('keydown', e => { if (e.code === 'Escape' && this.drag) { this.locked = this.drag = false; this.onUnlock?.(); } });
+  }
+  async lock() {
+    this.audio ??= new Geluid(); this.audio.resume(); this.locked = true; this.drag = false;
+    try { await this.el.requestPointerLock(); } catch { this.drag = true; } // geen muisvergrendeling mogelijk: slepen om te kijken
+  }
+  // Past een cirkel met straal R hier? Geeft de vloerhoogte terug, of null.
+  free(x, z, y = this.pos.y) {
+    const h = floorAt(x, z, y); if (h === null) return null;
+    for (const [a, b, c, d, e, f] of this.boxes) { if (e > h + 1.72 || f < h + .18) continue; const dx = x - Math.max(a, Math.min(b, x)), dz = z - Math.max(c, Math.min(d, z)); if (dx * dx + dz * dz < R * R) return null; }
+    for (const o of this.los) if (o.raak(x, z, h, R)) return null;
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; if (floorAt(x + Math.cos(a) * R, z + Math.sin(a) * R, h, .5) === null) return null; }
+    if (roomAt(x, h + 1, z) === 'ZOL' || roomAt(x, h + 1, z) === 'ZAK') { if (h > 6 && 9.7 - Math.abs(x - 6.5) * .4545 - h < (this.crouch > .5 ? 1.2 : 1.72)) return null; }
+    return h;
+  }
+  // geraakt door iets dat vliegt: achteruit geduwd, bij een harde klap omver
+  duw(x, z, kracht) { if (!Number.isFinite(x + z + kracht)) return; kracht = Math.min(60, kracht); if (this.zit) this.staOp(); const k = this.kn ??= { x: 0, z: 0 }, v = Math.min(5.5, kracht * .55); const l = Math.hypot(x, z) || 1; k.x += x / l * v; k.z += z / l * v; if (kracht > 9 && !(this.omver > 0)) { this.omver = Math.min(2.6, 1 + kracht * .08); this.pitch = Math.min(1.2, this.pitch + .5); } }
+  zet(x, z, y, yaw) { this.pos.set(x, floorAt(x, z, y, 1) ?? y, z); this.ogen = this.pos.y + EYE; this.yaw = this.bodyYaw = yaw; this.zit = null; this.zitT = 0; this.vel.set(0, 0, 0); }
+  gaZitten(p) { this.zit = p; this.draai = 1.2; this.vel.set(0, 0, 0); this.zitVan = this.pos.clone(); this.zitYaw0 = this.yaw; }
+  staOp() { if (!this.zit) return; const z = this.zit; this.zit = null; const c = [z.op, this.zitVan]; for (let r = .5; r < 1.4; r += .15) for (let i = 0; i < 16; i++) { const a = z.yaw + Math.PI + (i & 1 ? 1 : -1) * (i + 1 >> 1) * .39; c.push(new THREE.Vector3(z.x + Math.sin(a) * r, z.vloer, z.z + Math.cos(a) * r)); } for (const p of c) { if (!p) continue; const h = this.free(p.x, p.z, z.vloer); if (h !== null) { this.pos.set(p.x, h, p.z); return; } } this.pos.copy(this.zitVan); }
+  update(dt) {
+    const k = this.keys, has = (...c) => c.some(x => k.has(x)), on = this.locked; let f = 0, s = 0;
+    if (on) { f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown'); s = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft'); if (this.stick && !f && !s) { f = this.stick.f; s = this.stick.s; } } // stick: telefoon
+    if (this.zit && this.zitT > .85 && (f || s)) this.staOp();
+    this.zitT += ((this.zit ? 1 : 0) - this.zitT) * (1 - Math.exp(-dt * 4.5)); if (!this.zit && this.zitT < .004) this.zitT = 0; if (this.omver > 0) this.omver -= dt; if (this.zit || this.neer || this.omver > 0) f = s = 0;
+    const cr = this.neer || this.omver > 0 ? 1 : on && !this.zit && (has('KeyC', 'ControlLeft') || this.hurkVast || (this.crouch > .4 && this.laag())) ? 1 : 0; this.crouch += (cr - this.crouch) * (1 - Math.exp(-dt * 9));
+    const sp = (has('ShiftLeft', 'ShiftRight') || this.renVast || this.stick?.ren ? 2.6 : 1.4) * (1 - .5 * this.crouch) * (performance.now() < (this.snelTot || 0) ? 1.35 : 1) * (performance.now() < (this.traagTot || 0) ? .55 : 1) * (this.last || 1), l = Math.max(1, Math.hypot(f, s)), sn = Math.sin(this.yaw), cs = Math.cos(this.yaw);
+    const kn = this.kn ??= { x: 0, z: 0 }, kk = Math.exp(-dt * 3.2); kn.x *= kk; kn.z *= kk; const tx = (-sn * f + cs * s) / l * sp + kn.x, tz = (-cs * f - sn * s) / l * sp + kn.z, a = 1 - Math.exp(-dt * (f || s ? 7 : 10)); this.vel.x += (tx - this.vel.x) * a; this.vel.z += (tz - this.vel.z) * a;
+    const ox = this.pos.x, oz = this.pos.z;
+    if (!this.zit) {
+      const st = Math.ceil(Math.hypot(this.vel.x, this.vel.z) * dt / .04) || 1;
+      for (let i = 0; i < st; i++) { const nx = this.pos.x + this.vel.x * dt / st, nz = this.pos.z + this.vel.z * dt / st; let h; if ((h = this.free(nx, nz)) !== null) { this.pos.x = nx; this.pos.z = nz; this.pos.y = h; } else if ((h = this.free(nx, this.pos.z)) !== null) { this.pos.x = nx; this.pos.y = h; this.vel.z *= .5; } else if ((h = this.free(this.pos.x, nz)) !== null) { this.pos.z = nz; this.pos.y = h; this.vel.x *= .5; } else { this.vel.multiplyScalar(0); this.losmaken(); } }
+    } else { const z = this.zit, t = 1 - Math.exp(-dt * 4.5); this.pos.x += (z.x - this.pos.x) * t; this.pos.z += (z.z - this.pos.z) * t; this.pos.y = z.vloer; }
+    const v = this.zit ? 0 : Math.hypot(this.pos.x - ox, this.pos.z - oz) / Math.max(dt, 1e-4); this.speed = v; const old = this.phase; this.phase += v * dt / (.5 + v * .14) * Math.PI; this.gait += (Math.min(1, v / 1.2) - this.gait) * (1 - Math.exp(-dt * 8));
+    if (this.test) { this.phase = this.test; this.gait = 1; }
+    if (Math.floor(old / Math.PI) !== Math.floor(this.phase / Math.PI) && v > .3) this.audio?.stap(v, this.surface(), this.crouch);
+    // lichaam draait iets later mee dan je hoofd
+    if (this.zit) { let d = this.zit.yaw - this.bodyYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.bodyYaw += d * (1 - Math.exp(-dt * 5)); let e = this.yaw - this.bodyYaw; e = Math.atan2(Math.sin(e), Math.cos(e)); if ((this.draai -= dt) > 0) this.yaw = this.bodyYaw + e * Math.exp(-dt * 4.5); else { this.yaw = this.bodyYaw + Math.max(-1.9, Math.min(1.9, e)); } }
+    else { let d = this.yaw - this.bodyYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const lim = .7 - .65 * this.gait; if (Math.abs(d) > lim) this.bodyYaw += (d - Math.sign(d) * lim) * (1 - Math.exp(-dt * 9)); }
+    if (dt >= 1 && !this.zit) this.bodyYaw = this.yaw;
+    const bob = this.gait * .5, zy = this.zitT, doel = this.pos.y + (EYE - HURK * this.crouch) * (1 - zy) + (this.zit || zy ? (this.zitH ?? 1.2) * zy : 0); if (this.zit) this.zitH = this.zit.h - this.zit.vloer + (this.zit.plat ? .76 : .95);
+    const dl = this.neer ? this.pos.y + .3 : this.omver > 0 ? this.pos.y + .42 : doel; this.ogen += (dl - this.ogen) * (dt >= 1 ? 1 : 1 - Math.exp(-dt * 14)); const y = this.ogen + Math.cos(this.phase * 2) * .017 * bob + Math.sin(performance.now() / 1700) * .0025, sway = Math.sin(this.phase) * .012 * bob;
+    this.camera.position.set(this.pos.x + cs * sway, y, this.pos.z - sn * sway); this.camera.rotation.set(this.pitch, this.yaw, -sway * .22, 'YXZ');
+    if (this.zit?.plat && !this.gelegen) { this.gelegen = true; this.pitch = .9; } if (!this.zit) this.gelegen = false;
+  }
+  laag() { const { x, y, z } = this.pos; return y > 6 && 9.7 - Math.abs(x - 6.5) * .4545 - y < 1.72; }
+  // Zit je ineens klem (er viel iets op je plek), dan schuif je naar de dichtstbijzijnde vrije plek.
+  losmaken() { if (this.free(this.pos.x, this.pos.z) !== null) return; for (let r = .05; r < 1.2; r += .05) for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, x = this.pos.x + Math.cos(a) * r, z = this.pos.z + Math.sin(a) * r, h = this.free(x, z); if (h !== null && roomAt(x, h + 1, z) === roomAt(this.pos.x, this.pos.y + 1, this.pos.z)) { this.pos.set(x, h, z); return; } } }
+  surface() { const { x, y, z } = this.pos, r = roomAt(x, y + .3, z); if ((r === 'SAL' && x > 1.2 && x < 3.7 && z > 5.3 && z < 8.8) || (r === 'EET' && x > .8 && x < 4.2 && z > 1 && z < 3.4) || (r === 'BIB' && x > 9 && x < 12.2 && z > 6 && z < 8.4) || ((r === 'HAL' || r === 'OVL') && x > 5.6 && x < 6.6 && z > 2.6 && z < 8)) return 'kleed'; return x > 6.8 && x < 7.8 && z > 3 && z < 7 && r !== 'K1' ? 'trap' : ROOMS[r].opp; }
+}
