@@ -75,7 +75,7 @@ export class Geesten {
         let best = null, bd = 1e9; for (const p of S) { const d = Math.hypot(p.pos.x - s.pos.x, p.pos.z - s.pos.z, (p.pos.y - s.pos.y) * 1.5); if (d < bd) { bd = d; best = p; } }
         if (!best) continue; const dx = best.pos.x - s.pos.x, dz = best.pos.z - s.pos.z, d = Math.hypot(dx, dz) || 1, snel = s.st === 1 ? .15 : bd < 4 ? .8 : 1.15; s.yaw = Math.atan2(dx, dz); s.pos.x += dx / d * snel * dt; s.pos.z += dz / d * snel * dt; s.pos.y += (best.pos.y - s.pos.y) * Math.min(1, dt * .8);
         if (s.st === 1 && this.t > (s.licht || 0)) s.st = 0;
-        if (bd < .6 && s.st === 0 && !this.opd.neer.has(best.id) && (s.rust || 0) < this.t) { s.rust = this.t + 4; this.net.stuur({ t: 'neer', d: best.id }); s.st = 2; s.weg = 1.6; }
+        if (bd < .6 && s.st === 0 && !this.opd.neer.has(best.id) && (s.rust || 0) < this.t) { s.rust = this.t + 4; this.net.stuur({ t: 'pijn', d: best.id, s: 'geest' }); s.st = 2; s.weg = 1.6; }
       }
       if ((this.zend += dt) > .1) this.zendNu();
     } else for (const s of this.st) if (s.doel) { const k = 1 - Math.exp(-dt * 8); s.pos.x += (s.doel[0] - s.pos.x) * k; s.pos.y += (s.doel[1] - s.pos.y) * k; s.pos.z += (s.doel[2] - s.pos.z) * k; s.yaw = s.doel[3]; }

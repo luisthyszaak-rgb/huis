@@ -40,7 +40,7 @@ export class Player {
     const k = this.keys, has = (...c) => c.some(x => k.has(x)), on = this.locked; let f = 0, s = 0;
     if (on) { f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown'); s = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft'); if (this.stick && !f && !s) { f = this.stick.f; s = this.stick.s; } } // stick: telefoon
     if (this.zit && this.zitT > .85 && (f || s)) this.staOp();
-    this.zitT += ((this.zit ? 1 : 0) - this.zitT) * (1 - Math.exp(-dt * 4.5)); if (!this.zit && this.zitT < .004) this.zitT = 0; if (this.omver > 0) this.omver -= dt; if (this.zit || this.neer || this.omver > 0) f = s = 0;
+    this.zitT += ((this.zit ? 1 : 0) - this.zitT) * (1 - Math.exp(-dt * 4.5)); if (!this.zit && this.zitT < .004) this.zitT = 0; if (this.omver > 0) this.omver -= dt; if (this.zit || this.neer || this.toeschouwer || this.omver > 0) f = s = 0;
     const cr = this.neer || this.omver > 0 ? 1 : on && !this.zit && (has('KeyC', 'ControlLeft') || this.hurkVast || (this.crouch > .4 && this.laag())) ? 1 : 0; this.crouch += (cr - this.crouch) * (1 - Math.exp(-dt * 9));
     const sp = (has('ShiftLeft', 'ShiftRight') || this.renVast || this.stick?.ren ? 2.6 : 1.4) * (1 - .5 * this.crouch) * (performance.now() < (this.snelTot || 0) ? 1.35 : 1) * (performance.now() < (this.traagTot || 0) ? .55 : 1) * (this.last || 1), l = Math.max(1, Math.hypot(f, s)), sn = Math.sin(this.yaw), cs = Math.cos(this.yaw);
     const kn = this.kn ??= { x: 0, z: 0 }, kk = Math.exp(-dt * 3.2); kn.x *= kk; kn.z *= kk; const tx = (-sn * f + cs * s) / l * sp + kn.x, tz = (-cs * f - sn * s) / l * sp + kn.z, a = 1 - Math.exp(-dt * (f || s ? 7 : 10)); this.vel.x += (tx - this.vel.x) * a; this.vel.z += (tz - this.vel.z) * a;

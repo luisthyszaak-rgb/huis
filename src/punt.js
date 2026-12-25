@@ -6,7 +6,7 @@ const v = new THREE.Vector3(), f = new THREE.Vector3();
 export class Punten {
   constructor({ spel, opd, player, camera }) {
     Object.assign(this, { spel, opd, player, camera, L: new Set(), nu: null, prog: 0, blok: false });
-    const t = opd.tekst.bind(opd), d = opd.druk.bind(opd);
+    spel.punten = this; const t = opd.tekst.bind(opd), d = opd.druk.bind(opd);
     opd.tekst = () => (!this.player.neer && this.tekst()) || t();
     opd.druk = () => (!this.player.neer && this.druk()) || d();
   }

@@ -185,7 +185,7 @@ export class Spel {
 
   // ---- elk beeld ----
   update(dt, t) { this.dtNu = dt;
-    this.t += dt; const { world, player, camera } = this, g = player.audio; if (g) { camera.updateMatrixWorld(); g.luister(camera); } if (this.eSinds && !this.eKlaar && performance.now() - this.eSinds > 330) { this.eKlaar = true; this.houd(); }
+    this.t += dt; const { world, player, camera } = this, g = player.audio; if (g) { camera.updateMatrixWorld(); g.luister(camera); } if (this.eSinds && !this.eKlaar && performance.now() - this.eSinds > 330 && !(this.tikken && !this.punten?.prog)) { this.eKlaar = true; if (!this.tikken) this.houd(); }
     // deuren, kasten en lades
     for (const d of this.draait) {
       const a = d.act, duur = a.deur ? 1.25 : a.type === 'gordijn' ? 1.1 : a.type === 'schuif' ? .5 : .7; d.snel = Math.min(1, d.snel + dt * 4); const oud = d.t, r = Math.sign(d.doel - d.t), eind = Math.abs(d.doel - d.t), rem = klem(eind * 5 + .12, .12, 1); d.t = r > 0 ? Math.min(d.doel, d.t + dt / duur * 1.5 * d.snel * rem) : Math.max(d.doel, d.t - dt / duur * 1.5 * d.snel * rem); this.zetStand(d);

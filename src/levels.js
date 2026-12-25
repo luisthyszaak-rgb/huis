@@ -6,19 +6,19 @@ export const WAPEN_IDS = ['knuppel', 'koevoet', 'bijl', 'schokstok', 'stroom', '
 export const SOORTEN = ['luis', 'spin', 'licht', 'pop', 'slager', 'schim', 'broed', 'krijs', 'dirigent', 'baas', 'jong'];
 const w = id => WAPEN_IDS.indexOf(id);
 
-// hp = hoeveel hij aankan; zwak = wapens die dubbel zo hard aankomen; bonus = deel van het doelbedrag dat je krijgt als je hem verslaat
+// pijn = wat één klap van je 100 levenspunten afhaalt (alleen de Huisbaas velt je in één keer); hp = hoeveel hij aankan; zwak = wapens die dubbel zo hard aankomen; bonus = deel van het doelbedrag dat je krijgt als je hem verslaat
 export const WEZENS = {
-  luis: { naam: 'De Luisteraar', hp: 6, zwak: ['koevoet', 'bijl'] },
-  spin: { naam: 'De Spin', hp: 3, zwak: ['bijl', 'pook'] },
-  licht: { naam: 'De Lichtvreter', hp: 8, zwak: ['zwaard', 'pook'] },
-  pop: { naam: 'De Paspop', hp: 8, zwak: ['schokstok', 'stroom'] },
-  slager: { naam: 'De Slager', hp: 15, zwak: ['pook', 'zwaard'] },
-  schim: { naam: 'De Schim', hp: 9, zwak: ['zwaard', 'boog'] },
-  broed: { naam: 'De Broedmoeder', hp: 18, zwak: ['stroom', 'pook'] },
-  krijs: { naam: 'De Krijser', hp: 11, zwak: ['hagel', 'harpoen'] },
-  dirigent: { naam: 'De Dirigent', hp: 20, zwak: ['ziel', 'hagel'] },
-  baas: { naam: 'De Huisbaas', hp: 60, zwak: ['ziel'] },
-  jong: { naam: 'Spinnenjong', hp: .8, zwak: [] },
+  luis: { pijn: 34, naam: 'De Luisteraar', hp: 6, zwak: ['koevoet', 'bijl'] },
+  spin: { pijn: 25, naam: 'De Spin', hp: 3, zwak: ['bijl', 'pook'] },
+  licht: { pijn: 35, naam: 'De Lichtvreter', hp: 8, zwak: ['zwaard', 'pook'] },
+  pop: { pijn: 40, naam: 'De Paspop', hp: 8, zwak: ['schokstok', 'stroom'] },
+  slager: { pijn: 70, naam: 'De Slager', hp: 15, zwak: ['pook', 'zwaard'] },
+  schim: { pijn: 40, naam: 'De Schim', hp: 9, zwak: ['zwaard', 'boog'] },
+  broed: { pijn: 60, naam: 'De Broedmoeder', hp: 18, zwak: ['stroom', 'pook'] },
+  krijs: { pijn: 45, naam: 'De Krijser', hp: 11, zwak: ['hagel', 'harpoen'] },
+  dirigent: { pijn: 70, naam: 'De Dirigent', hp: 20, zwak: ['ziel', 'hagel'] },
+  baas: { pijn: 100, naam: 'De Huisbaas', hp: 60, zwak: ['ziel'] },
+  jong: { pijn: 12, naam: 'Spinnenjong', hp: .8, zwak: [] },
 };
 
 // tint = kleurzweem van het beeld, mist = hoe dik de nevel hangt, donker = lampen die niet meer branden, onrust = flikkerende lampen
@@ -35,6 +35,7 @@ export const LEVELS = [
   { naam: 'De Huisbaas', wezens: ['baas', 'luis'], uitleg: 'Zoek de drie stukken van de huissleutel. Met elk stuk wordt hij sneller. Open de voordeur, hou vol, en ontsnap.', opdracht: 'uit', wapen: -1, tint: [1.14, .84, .82], mist: .35, donker: ['SAL', 'KIN', 'BIB', 'K1'], onrust: .8, bloed: true, finale: true },
 ];
 export const AANTAL_LEVELS = LEVELS.length;
+export const PIJN_GEEST = 30;
 export const level = nr => LEVELS[Math.max(1, Math.min(AANTAL_LEVELS, nr)) - 1];
 export const HOOFD = LEVELS.map(l => l.opdracht);
 // extra opdrachten die in elk level kunnen opduiken; [vanaf level, vast wapen of -1 voor iets kostbaars]

@@ -110,6 +110,10 @@ export class Wapens {
     const o2 = this.opd.lees.bind(this.opd); this.opd.lees = m => { if (m.t === 'wapens') { const r = this.neem(m); this.net.bewaar?.(); return r; } if (m.t === 'ronde') this.neem(m); return o2(m); };
     const w2 = this.opd.welkom.bind(this.opd); this.opd.welkom = (R, m) => { if (R) this.neem(R); return w2(R, m); };
   }
+  naam(i) { return WAPENS[i].naam; }
+  soort() { return WAPENS[this.keus].soort; }
+  // welke wapens er nog liggen en in welke kamer: komt in de lijst op het scherm
+  liggen() { const L = [...this.pk.values()].map(k => `${lager(WAPENS[k.w])} (${(ROOMS[k.kamer]?.naam || 'huis').toLowerCase()})`); return L.length ? [{ hoofd: true, tekst: 'Wapens te vinden: ' + L.join(', ') }] : []; }
   mag(n) { return this.vrij.has(n); }
   lijst() { return [...this.vrij].filter(i => WAPENS[i]).sort((a, b) => a - b); } // wat je hebt, in vaste volgorde: cijfer 1 is het eerste
   kies(n) { if (n === this.keus || !this.mag(n)) return; this.keus = n; this.wissel = 1; this.anim = null; this.player.audio?.pak(null); this.toon(); }
@@ -118,14 +122,14 @@ export class Wapens {
   // ---- wat de server zegt: welke wapens vrij zijn, en welke er ergens in huis liggen ----
   neem(m) {
     const oud = this.vrij.size; if (Array.isArray(m.wapens ?? m.w)) this.vrij = new Set(m.wapens ?? m.w); if (m.nieuw !== undefined && WAPENS[m.nieuw]) { const w = WAPENS[m.nieuw]; this.net.melding(`${m.wieId === this.net.id ? 'Je hebt nu' : m.wie + ' heeft nu'} een ${lager(w)}. Iedereen kan het kiezen met ${this.lijst().indexOf(m.nieuw) + 1} of het muiswiel.`, 4); this.player.audio?.kassa?.(null); if (m.wieId === this.net.id) this.kies(m.nieuw); }
-    const L = m.pk ?? m.pickups; if (Array.isArray(L)) { const ids = new Set(L.map(x => x.pid)); for (const [pid, k] of this.pk) if (!ids.has(pid)) { k.model.weg(); this.punten?.weg(k.punt); this.pk.delete(pid); } for (const x of L) if (!this.pk.has(x.pid)) this.legNeer(x, m.t === 'wapens' && m.erbij === x.pid); }
-    if (this.vrij.size !== oud || !this.mag(this.keus)) this.toon(); else this.toon();
+    const L = m.pk ?? m.pickups; if (Array.isArray(L)) { const ids = new Set(L.map(x => x.pid)); for (const [pid, k] of this.pk) if (!ids.has(pid)) { k.model.weg(); k.el.remove(); this.punten?.weg(k.punt); this.pk.delete(pid); } for (const x of L) if (!this.pk.has(x.pid)) this.legNeer(x, m.t === 'wapens' && m.erbij === x.pid); }
+    if (this.vrij.size !== oud || !this.mag(this.keus)) this.toon(); else this.toon(); if (Array.isArray(L) && this.opd.fase !== 'wacht') setTimeout(() => this.opd.toon(), 0);
   }
   // een wapen dat ergens in huis ligt: op een vaste plek (beloning) of een vrije plek in een kamer (na een nieuwe ronde)
   legNeer(x, melden) {
     const p = x.p ? V(...x.p) : this.vrijePlek(x.k, x.z); if (!p) return; const w = WAPENS[x.w], m = new Model(this.world, this.vormen[x.w].geo, { lak: 0x9a1c12, seed: x.pid * .7 }), r = roomAt(p.x, p.y + .3, p.z);
     m.plaats(p.x, p.y + .035, p.z, 0, r); m.mesh.rotation.set(0, (x.z || .3) * 9, -H, 'YXZ'); m.mesh.updateMatrixWorld(); /* ligt op zijn zij op de grond */ if (this.vormen[x.w].extra) { const e = new THREE.Mesh(this.vormen[x.w].extra, m.mat); e.position.set(0, .25, 0); m.mesh.add(e); }
-    const k = { ...x, p, model: m, glans: Math.random() * 2 }; k.punt = this.punten?.voeg({ p: p.clone().setY(p.y + .05), r: .35, tekst: () => ['E', w.naam + ' oppakken'], druk: () => this.net.stuur({ t: 'pak', pid: x.pid }) }); this.pk.set(x.pid, k);
+    const e2 = document.createElement('div'); e2.className = 'prijs wapenkaart'; e2.textContent = w.naam; document.getElementById('prijzen')?.append(e2); const k = { ...x, p, kamer: r, el: e2, model: m, glans: Math.random() * 2 }; k.punt = this.punten?.voeg({ p: p.clone().setY(p.y + .05), r: .35, pak: true, tekst: () => ['E', w.naam + ' oppakken'], druk: () => this.net.stuur({ t: 'pak', pid: x.pid }) }); this.pk.set(x.pid, k);
     if (melden) this.net.melding(`Er ligt nu een ${lager(w)}…`, 4);
   }
   vrijePlek(kamer, zaad = .5) {
@@ -135,8 +139,9 @@ export class Wapens {
   // ---- elk beeld ----
   update(dt) {
     this.t += dt; this.klaar -= dt; this.wissel = Math.max(0, this.wissel - dt * 3.5); const c = this.camera, P = this.player, w = WAPENS[this.keus], m = this.hand[this.keus];
-    for (const [i, h] of this.hand.entries()) h.mesh.visible = i === this.keus && !P.neer && !this.spel.vast && !P.zit;
-    for (const k of this.pk.values()) if ((k.glans -= dt) < 0) { k.glans = 2 + Math.random() * 2.5; if (k.p.distanceTo(c.position) < 12) this.fx.vonken(V(k.p.x + (Math.random() - .5) * .3, k.p.y + .06, k.p.z + (Math.random() - .5) * .3), 2, { kleur: [1.1, .95, .6], snel: .15, leven: .9, grootte: .005, zwaar: -.02 }); }
+    for (const [i, h] of this.hand.entries()) h.mesh.visible = i === this.keus && !P.neer && !P.toeschouwer && !this.spel.vast && !P.zit;
+    for (const k of this.pk.values()) if ((k.glans -= dt) < 0) { k.glans = .35 + Math.random() * .4; if (k.p.distanceTo(c.position) < 12) this.fx.vonken(V(k.p.x + (Math.random() - .5) * .4, k.p.y + .08, k.p.z + (Math.random() - .5) * .4), 2, { kleur: [1.8, 1.3, .55], snel: .22, leven: 1.6, grootte: .008, zwaar: -.05 }); }
+    this.kaartjes();
     this.updateDraden(dt);
     if (!m.mesh.visible) return;
     // de hand loopt een fractie achter je blik aan, zoals bij een echt gewicht in je hand
@@ -151,6 +156,8 @@ export class Wapens {
     if (w.id === 'schokstok' || w.id === 'stroom') { m.gloed(this.klaar > 0 ? .02 : .35 + Math.sin(this.t * 23) * .12); if (w.id === 'schokstok' && this.klaar <= 0 && Math.random() < dt * 2.5) { const a1 = this.wereld(V(.011, .413, 0)), a2 = this.wereld(V(-.011, .413, 0)); this.fx.boog(a1, a2, { leven: .07, dik: .003, kar: .5, sterk: .8 }); this.player.audio?.knetter?.(a1.toArray(), .15); } }
     if (m.pomp) { const at = this.anim ? this.anim.t : 1, s = at > .32 && at < .66 ? Math.sin((at - .32) / .34 * Math.PI) : 0; m.pomp.position.y = .25 - s * .075; if (this.anim && !this.anim.huls && at > .48) { this.anim.huls = true; this.huls(); } }
   }
+  // naam boven een wapen dat in zicht ligt, zoals de prijs boven buit
+  kaartjes() { const c = this.camera, v = V(), f = c.getWorldDirection(V()); this.kt = (this.kt || 0) + 1; for (const k of this.pk.values()) { v.copy(k.p).setY(k.p.y + .3).sub(c.position); const l = v.length(); if (this.kt % 10 === 0 || k.zicht === undefined) k.zicht = l < 9 && !this.spel.muur(c.position, V(k.p.x, k.p.y + .25, k.p.z), Math.max(.3, l)); const aan = k.zicht && l < 9 && l > 2.1 && v.dot(f) > .2 * l; k.el.style.opacity = aan ? Math.min(1, (9 - l) * .8) : 0; if (!aan) continue; v.copy(k.p).setY(k.p.y + .3).project(c); k.el.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; } }
   wereld(lokaal) { return lokaal.applyMatrix4(this.hand[this.keus].mesh.matrixWorld); }
   // ---- aanvallen ----
   slaan() {
