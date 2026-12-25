@@ -100,7 +100,7 @@ class Ronde {
 export class Wereld {
   constructor() { this.sp = new Map(); this.leeg(); this.r = new Ronde(this); this.leider = 0; this.tik = setInterval(() => this.stuurStanden(), 50); this.tik.unref?.(); this.pols = setInterval(() => { for (const p of this.sp.values()) { if (Date.now() - p.l.leeft > 45000) p.l.kap(); else p.l.ping(); } }, 10000); this.pols.unref?.(); }
   sluit() { clearInterval(this.tik); clearInterval(this.pols); this.r.nieuw(); clearTimeout(this.r.tv); }
-  leeg() { this.ding = new Map(); this.eig = new Map(); this.doel = new Map(); this.lamp = new Map(); this.act = new Map(); }
+  leeg() { this.club = null; this.ding = new Map(); this.eig = new Map(); this.doel = new Map(); this.lamp = new Map(); this.act = new Map(); }
   // l = een verbinding met stuur(tekst of object), bin(bytes), stop(), kap(), ping() en leeft; dat kan een WebSocket, een rechtstreekse lijn of je eigen venster zijn
   aansluiten(l) {
     let p = null, t0 = Date.now(), n = 0;
@@ -112,8 +112,8 @@ export class Wereld {
     if (this.sp.size >= MAX) { l.stuur({ t: 'vol', max: MAX }); l.stop(); return null; }
     if (!this.sp.size && m.b && this.r.fase === 'wacht') this.r.hervat(m.b); // verder waar je gebleven was
     let id = 1; while (this.sp.has(id)) id++; const bezet = new Set([...this.sp.values()].map(p => p.kleur)); let kleur = Number.isInteger(m.kleur) && m.kleur >= 0 && m.kleur < 8 ? m.kleur : 0; for (let i = 0; i < 8 && bezet.has(kleur); i++) kleur = (kleur + 1) % 8; // iedereen een eigen kleur
-    const p = { id, l, kleur, naam: String(m.naam || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '').trim().slice(0, 16) || 'Robot ' + id, s: null, vers: false, mic: false, kl: (Array.isArray(m.kl) ? m.kl : []).slice(0, 3).map((x, i) => Number.isInteger(x) && x >= 0 && x < [7, 6, 4][i] ? x : 0) };
-    l.stuur({ t: 'welkom', id, kleur, spelers: [...this.sp.values()].map(q => ({ id: q.id, naam: q.naam, kleur: q.kleur, mic: q.mic, s: q.s, kl: q.kl })), ronde: this.r.stand(), mst: this.r.mst, leider: this.leider, ding: [...this.ding].map(([k, v]) => [k, ...v]), eig: [...this.eig].map(([k, e]) => [k, e.wie, e.vast]), doel: [...this.doel], lamp: [...this.lamp], act: [...this.act] });
+    const p = { id, l, eerst: !this.sp.size, kleur, naam: String(m.naam || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '').trim().slice(0, 16) || 'Robot ' + id, s: null, vers: false, mic: false, kl: (Array.isArray(m.kl) ? m.kl : []).slice(0, 3).map((x, i) => Number.isInteger(x) && x >= 0 && x < [7, 6, 4][i] ? x : 0) };
+    l.stuur({ t: 'welkom', id, kleur, spelers: [...this.sp.values()].map(q => ({ id: q.id, naam: q.naam, kleur: q.kleur, mic: q.mic, s: q.s, kl: q.kl })), ronde: this.r.stand(), mst: this.r.mst, leider: this.leider, club: this.club, ding: [...this.ding].map(([k, v]) => [k, ...v]), eig: [...this.eig].map(([k, e]) => [k, e.wie, e.vast]), doel: [...this.doel], lamp: [...this.lamp], act: [...this.act] });
     this.sp.set(id, p); this.allen({ t: 'erbij', id, naam: p.naam, kleur, kl: p.kl }, p); this.kiesLeider(); this.r.schaal(); return p;
   }
   buiten(p) { this.sp.delete(p.id); this.geefDoor(p); this.allen({ t: 'weg', id: p.id }); this.r.neer.delete(p.id); this.r.hp.delete(p.id); if (!this.sp.size) { clearTimeout(this.r.tv); this.leeg(); this.r.nieuw(); this.leider = 0; return; } this.r.buiten.delete(p.id); this.kiesLeider(); this.r.schaal(); this.r.check(); }
@@ -132,6 +132,7 @@ export class Wereld {
     else if (m.t === 'l' && /^[A-Z0-9]{2,3}$/.test(m.r)) { const n = m.n ? 1 : 0; this.lamp.set(m.r, n); this.allen({ t: 'l', r: m.r, n }, p); }
     else if (m.t === 'a' && id(m.d)) { const n = m.n ? 1 : 0; this.act.set(m.d, n); this.allen({ t: 'a', d: m.d, n }, p); }
     else if (m.t === 'g' && GELUID.has(m.g) && eindig(m.p, 3) && Array.isArray(m.x)) this.allen({ t: 'g', g: m.g, p: m.p.map(rond), x: m.x.slice(0, 4).map(x => typeof x === 'number' && isFinite(x) ? Math.min(60, Math.max(0, x)) : x === 'metaal' || x === 'glas' || x === 'zacht' ? x : 'hout') }, p, true);
+    else if (m.t === 'club' && p.eerst && /^[A-Z0-9]{5}$/.test(m.c) && typeof m.n === 'string') { this.club = { id: m.c, naam: m.n.slice(0, 16) }; this.allen({ t: 'club', c: this.club.id, n: this.club.naam }); }
     else if (m.t === 'mic') { p.mic = !!m.n; this.allen({ t: 'mic', id: p.id, n: p.mic }, p); }
     else if (m.t === 'kl') { p.kl = (Array.isArray(m.kl) ? m.kl : []).slice(0, 3).map((x, i) => Number.isInteger(x) && x >= 0 && x < [7, 6, 4][i] ? x : 0); this.allen({ t: 'kl', id: p.id, kl: p.kl }, p); }
     else if (m.t === 'slaap') { p.weg = !!m.n; if (p.weg) this.geefDoor(p); this.kiesLeider(); }

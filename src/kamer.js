@@ -53,8 +53,9 @@ const lezer = f => { let b = ''; return d => { b += d.slice(1); if (b.length > 2
 const kandidaat = (pc, c, wacht) => { if (!pc.remoteDescription) return wacht.push(c); pc.addIceCandidate(c).catch(() => { }); };
 
 // ---- een kamer maken: maakLijn() geeft voor elke gast een eigen lijn naar het spel ----
-export async function maakKamer(maakLijn, { bij } = {}) {
-  let code, c; for (let i = 0; ; i++) { code = maakCode(); c = new Centrale(VOOR + code); try { await c.open(); break; } catch (e) { if (e.message !== 'bezet' || i > 4) throw e; } }
+// vast = de code van een club: is die al in gebruik, dan speelt er al iemand van de club ('bezet')
+export async function maakKamer(maakLijn, { bij, vast } = {}) {
+  let code, c; for (let i = 0; ; i++) { code = vast || maakCode(); c = new Centrale(VOOR + code); try { await c.open(); break; } catch (e) { if (e.message !== 'bezet' || vast || i > 4) throw e; } }
   const gasten = new Map(); let open = true;
   const weg = src => { const g = gasten.get(src); if (!g) return; gasten.delete(src); g.lijn?.close(); try { g.pc.close(); } catch { } bij?.(gasten.size); };
   c.op = async m => {
