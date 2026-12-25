@@ -8,17 +8,17 @@ import { ROOMS, roomAt } from './plan.js';
 // soort: slag (zwaaien), steek (prikken), schiet. slag = moment van de klap (deel van de beweging). schok = s trillen, lig = s liggen na de schok.
 export const WAPENS = [
   { id: 'knuppel', naam: 'Honkbalknuppel', soort: 'slag', bereik: 2.0, wacht: .7, duur: .62, slag: .38, schade: 1, stun: .9, duw: 1.5, stof: 'hout' },
-  { id: 'koevoet', naam: 'Koevoet', soort: 'slag', bereik: 2.0, wacht: .85, duur: .72, slag: .42, schade: 1.5, stun: 1.1, duw: 1.2, stof: 'metaal' },
-  { id: 'bijl', naam: 'Bijl', soort: 'slag', bereik: 1.9, wacht: 1.2, duur: 1.0, slag: .5, schade: 2.5, stun: 1.5, duw: 1, stof: 'metaal' },
-  { id: 'schokstok', naam: 'Schokstok', soort: 'steek', bereik: 2.1, wacht: 2.4, duur: .55, slag: .3, schade: 1, stun: 3.6, schok: 3.4, duw: .3, stof: 'metaal' },
-  { id: 'stroom', naam: 'Stroomgeweer', soort: 'schiet', bereik: 10, wacht: 6, duur: 1.1, slag: .06, schade: 1, schok: 1.2, lig: 5 },
-  { id: 'harpoen', naam: 'Harpoen', soort: 'schiet', bereik: 14, wacht: 2.6, duur: 1.1, slag: .06, schade: 3, stun: 1.7, duw: 2.4 },
-  { id: 'hagel', naam: 'Hagelgeweer', soort: 'schiet', bereik: 12, wacht: 1.7, duur: 1.5, slag: .04, schade: 4, stun: 1.6, duw: 3 },
-  { id: 'zwaard', naam: 'Zwaard', soort: 'slag', bereik: 2.35, wacht: .75, duur: .66, slag: .42, schade: 3, stun: 1, duw: .9, stof: 'metaal' },
-  { id: 'pook', naam: 'Gloeiende pook', soort: 'steek', bereik: 2.2, wacht: 1.0, duur: .6, slag: .32, schade: 2, stun: 1.2, duw: .7, brand: 4, stof: 'metaal' },
-  { id: 'flits', naam: 'Flitslamp', soort: 'schiet', bereik: 9, wacht: 9, duur: .9, slag: .1, schade: .6, stun: 3.4, duw: .2 },
-  { id: 'boog', naam: 'Kruisboog', soort: 'schiet', bereik: 16, wacht: 2.4, duur: 1.6, slag: .04, schade: 5, stun: 1.2, duw: 1.6 },
-  { id: 'ziel', naam: 'Zielenlantaarn', soort: 'schiet', bereik: 12, wacht: 5, duur: 1.3, slag: .3, schade: 8, schok: 1, lig: 2.5 },
+  { id: 'koevoet', slijt: 30, naam: 'Koevoet', soort: 'slag', bereik: 2.0, wacht: .85, duur: .72, slag: .42, schade: 1.5, stun: 1.1, duw: 1.2, stof: 'metaal' },
+  { id: 'bijl', slijt: 14, naam: 'Bijl', soort: 'slag', bereik: 1.9, wacht: 1.2, duur: 1.0, slag: .5, schade: 2.5, stun: 1.5, duw: 1, stof: 'metaal' },
+  { id: 'schokstok', slijt: 10, naam: 'Schokstok', soort: 'steek', bereik: 2.1, wacht: 2.4, duur: .55, slag: .3, schade: 1, stun: 3.6, schok: 3.4, duw: .3, stof: 'metaal' },
+  { id: 'stroom', slijt: 8, naam: 'Stroomgeweer', soort: 'schiet', bereik: 10, wacht: 6, duur: 1.1, slag: .06, schade: 1, schok: 1.2, lig: 5 },
+  { id: 'harpoen', slijt: 10, naam: 'Harpoen', soort: 'schiet', bereik: 14, wacht: 2.6, duur: 1.1, slag: .06, schade: 3, stun: 1.7, duw: 2.4 },
+  { id: 'hagel', slijt: 10, naam: 'Hagelgeweer', soort: 'schiet', bereik: 12, wacht: 1.7, duur: 1.5, slag: .04, schade: 4, stun: 1.6, duw: 3 },
+  { id: 'zwaard', slijt: 18, naam: 'Zwaard', soort: 'slag', bereik: 2.35, wacht: .75, duur: .66, slag: .42, schade: 3, stun: 1, duw: .9, stof: 'metaal' },
+  { id: 'pook', slijt: 16, naam: 'Gloeiende pook', soort: 'steek', bereik: 2.2, wacht: 1.0, duur: .6, slag: .32, schade: 2, stun: 1.2, duw: .7, brand: 4, stof: 'metaal' },
+  { id: 'flits', slijt: 10, naam: 'Flitslamp', soort: 'schiet', bereik: 9, wacht: 9, duur: .9, slag: .1, schade: .6, stun: 3.4, duw: .2 },
+  { id: 'boog', slijt: 10, naam: 'Kruisboog', soort: 'schiet', bereik: 16, wacht: 2.4, duur: 1.6, slag: .04, schade: 5, stun: 1.2, duw: 1.6 },
+  { id: 'ziel', slijt: 6, naam: 'Zielenlantaarn', soort: 'schiet', bereik: 12, wacht: 5, duur: 1.3, slag: .3, schade: 8, schok: 1, lig: 2.5 },
 ];
 const lager = w => w.naam.toLowerCase();
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0), klem = (x, a, b) => Math.max(a, Math.min(b, x)), H = Math.PI / 2;
@@ -78,7 +78,7 @@ function vorm(id) {
 
 // ---- bewegingen: sleutels [t, plek x y z, richting van het wapen x y z, rol, overgang] in camerarichting (x rechts, y boven, -z vooruit) ----
 const K = (t, x, y, z, dx, dy, dz, r = 0, e = zacht) => ({ t, p: V(x, y, z), d: V(dx, dy, dz).normalize(), r, e });
-const RUST = { slag: K(0, .23, -.25, -.42, -.18, .78, -.6), steek: K(0, .22, -.22, -.4, -.08, .45, -.89), schiet: K(0, .18, -.2, -.36, -.05, .06, -1) };
+const RUST = { slag: K(0, .29, -.3, -.44, .1, .66, -.74), steek: K(0, .22, -.22, -.4, -.08, .45, -.89), schiet: K(0, .18, -.2, -.36, -.05, .06, -1) };
 const BEWEGING = {
   knuppel: [RUST.slag, K(.24, .33, -.05, -.26, .8, .45, .4, .4, uit), K(.34, .18, -.1, -.48, .45, .1, -.89, .2, inn), K(.42, -.02, -.12, -.55, -.35, 0, -.94, 0, t => t), K(.56, -.25, -.18, -.38, -.95, -.1, .25, -.3, uit), { ...RUST.slag, t: 1 }],
   koevoet: [RUST.slag, K(.26, .26, .1, -.3, .35, .8, .48, .2, uit), K(.38, .12, -.02, -.55, .05, .2, -.98, 0, inn), K(.46, 0, -.18, -.55, -.25, -.45, -.86, 0, t => t), K(.6, -.12, -.32, -.42, -.5, -.8, -.3, 0, uit), { ...RUST.slag, t: 1 }],
@@ -101,7 +101,7 @@ function houding(id, t, uitP, uitQ) {
 
 export class Wapens {
   constructor(o) {
-    Object.assign(this, o, { keus: 0, klaar: 0, t: 0, anim: null, wissel: 0, vrij: new Set([0]), pk: new Map(), draden: [], vast: [] }); this.opd.wapens = this; this.el = document.getElementById('wapen');
+    Object.assign(this, o, { keus: 0, klaar: 0, t: 0, anim: null, wissel: 0, vrij: new Set([0]), op: new Map(), pk: new Map(), draden: [], vast: [] }); this.opd.wapens = this; this.el = document.getElementById('wapen');
     this.vormen = WAPENS.map(w => vorm(w.id)); this.hand = this.vormen.map((v, i) => { const m = new Model(this.world, v.geo, { lak: 0x9a1c12, seed: i * .13 }); m.mesh.castShadow = false; m.mesh.renderOrder = 9; m.mesh.visible = false; m.mesh.frustumCulled = false; this.scene.add(m.mesh); if (v.extra) { m.pomp = new THREE.Mesh(v.extra, m.mat); m.pomp.position.set(0, .25, 0); m.pomp.renderOrder = 9; m.pomp.frustumCulled = false; m.mesh.add(m.pomp); } return m; });
     this.qLag = new THREE.Quaternion(); this.p = V(); this.q = new THREE.Quaternion();
     addEventListener('keydown', e => { if (!this.player.locked || e.repeat) return; const n = /^Digit([0-9])$/.exec(e.code); if (n) { const w = this.lijst()[(+n[1] + 9) % 10]; if (w !== undefined) this.kies(w); } if (e.code === 'KeyQ') this.slaan(); });
@@ -114,14 +114,17 @@ export class Wapens {
   soort() { return WAPENS[this.keus].soort; }
   // welke wapens er nog liggen en in welke kamer: komt in de lijst op het scherm
   liggen() { const L = [...this.pk.values()].map(k => `${lager(WAPENS[k.w])} (${(ROOMS[k.kamer]?.naam || 'huis').toLowerCase()})`); return L.length ? [{ hoofd: true, tekst: 'Wapens te vinden: ' + L.join(', ') }] : []; }
-  mag(n) { return this.vrij.has(n); }
-  lijst() { return [...this.vrij].filter(i => WAPENS[i]).sort((a, b) => a - b); } // wat je hebt, in vaste volgorde: cijfer 1 is het eerste
+  mag(n) { return this.vrij.has(n) && this.rest(n) > 0; }
+  // Slijtage: elk wapen behalve de knuppel gaat maar een aantal klappen of schoten mee. In het volgende level is het weer heel.
+  rest(n) { const m = WAPENS[n]?.slijt; return m ? Math.max(0, m - (this.op.get(n) || 0)) : 1e9; }
+  slijt(w) { if (!w.slijt) return; const n = WAPENS.indexOf(w); this.op.set(n, (this.op.get(n) || 0) + 1); const r = this.rest(n); if (r === 3) this.net.melding(`${w.naam}: nog 3 keer`, 2.5); if (!r) { this.net.melding(`${w.naam} is ${w.soort === 'schiet' ? 'leeg' : 'kapot'} tot het volgende level`, 4); this.player.audio?.klap?.(null, .8, w.stof || 'hout', 2); setTimeout(() => { if (!this.mag(n) && this.keus === n) { const b = this.lijst().at(-1) ?? 0; this.keus = b; this.wissel = 1; this.anim = null; this.toon(); } }, 700); } this.toon(); }
+  lijst() { return [...this.vrij].filter(i => WAPENS[i] && this.rest(i) > 0).sort((a, b) => a - b); } // wat je hebt, in vaste volgorde: cijfer 1 is het eerste
   kies(n) { if (n === this.keus || !this.mag(n)) return; this.keus = n; this.wissel = 1; this.anim = null; this.player.audio?.pak(null); this.toon(); }
   volgende(r = 1) { for (let i = 1; i <= WAPENS.length; i++) { const n = (this.keus + r * i + WAPENS.length * 9) % WAPENS.length; if (this.mag(n)) return this.kies(n); } }
-  toon() { if (!this.mag(this.keus)) this.keus = 0; const w = WAPENS[this.keus]; if (this.el) this.el.textContent = `${w.naam}  ·  Q` + (this.vrij.size > 1 ? `  ·  wapen ${this.lijst().indexOf(this.keus) + 1} van ${this.vrij.size}` : ''); }
+  toon() { if (!this.vrij.has(this.keus)) this.keus = 0; const w = WAPENS[this.keus]; if (this.el) this.el.textContent = `${w.naam}` + (w.slijt ? `  ·  nog ${this.rest(this.keus)} keer` : '') + '  ·  Q' + (this.vrij.size > 1 ? `  ·  wapen ${this.lijst().indexOf(this.keus) + 1} van ${this.vrij.size}` : ''); }
   // ---- wat de server zegt: welke wapens vrij zijn, en welke er ergens in huis liggen ----
   neem(m) {
-    const oud = this.vrij.size; if (Array.isArray(m.wapens ?? m.w)) this.vrij = new Set(m.wapens ?? m.w); if (m.nieuw !== undefined && WAPENS[m.nieuw]) { const w = WAPENS[m.nieuw]; this.net.melding(`${m.wieId === this.net.id ? 'Je hebt nu' : m.wie + ' heeft nu'} een ${lager(w)}. Iedereen kan het kiezen met ${this.lijst().indexOf(m.nieuw) + 1} of het muiswiel.`, 4); this.player.audio?.kassa?.(null); if (m.wieId === this.net.id) this.kies(m.nieuw); }
+    if (m.t === 'ronde') this.op.clear(); const oud = this.vrij.size; if (Array.isArray(m.wapens ?? m.w)) this.vrij = new Set(m.wapens ?? m.w); if (m.nieuw !== undefined && WAPENS[m.nieuw]) { const w = WAPENS[m.nieuw]; this.net.melding(`${m.wieId === this.net.id ? 'Je hebt nu' : m.wie + ' heeft nu'} een ${lager(w)}. Iedereen kan het kiezen met ${this.lijst().indexOf(m.nieuw) + 1} of het muiswiel.`, 4); this.player.audio?.kassa?.(null); if (m.wieId === this.net.id) this.kies(m.nieuw); }
     const L = m.pk ?? m.pickups; if (Array.isArray(L)) { const ids = new Set(L.map(x => x.pid)); for (const [pid, k] of this.pk) if (!ids.has(pid)) { k.model.weg(); k.el.remove(); this.punten?.weg(k.punt); this.pk.delete(pid); } for (const x of L) if (!this.pk.has(x.pid)) this.legNeer(x, m.t === 'wapens' && m.erbij === x.pid); }
     if (this.vrij.size !== oud || !this.mag(this.keus)) this.toon(); else this.toon(); if (Array.isArray(L) && this.opd.fase !== 'wacht') setTimeout(() => this.opd.toon(), 0);
   }
@@ -129,7 +132,7 @@ export class Wapens {
   legNeer(x, melden) {
     const p = x.p ? V(...x.p) : this.vrijePlek(x.k, x.z); if (!p) return; const w = WAPENS[x.w], m = new Model(this.world, this.vormen[x.w].geo, { lak: 0x9a1c12, seed: x.pid * .7 }), r = roomAt(p.x, p.y + .3, p.z);
     m.plaats(p.x, p.y + .035, p.z, 0, r); m.mesh.rotation.set(0, (x.z || .3) * 9, -H, 'YXZ'); m.mesh.updateMatrixWorld(); /* ligt op zijn zij op de grond */ if (this.vormen[x.w].extra) { const e = new THREE.Mesh(this.vormen[x.w].extra, m.mat); e.position.set(0, .25, 0); m.mesh.add(e); }
-    const e2 = document.createElement('div'); e2.className = 'prijs wapenkaart'; e2.textContent = w.naam; document.getElementById('prijzen')?.append(e2); const k = { ...x, p, kamer: r, el: e2, model: m, glans: Math.random() * 2 }; k.punt = this.punten?.voeg({ p: p.clone().setY(p.y + .05), r: .35, pak: true, tekst: () => ['E', w.naam + ' oppakken'], druk: () => this.net.stuur({ t: 'pak', pid: x.pid }) }); this.pk.set(x.pid, k);
+    const e2 = document.createElement('div'); e2.className = 'prijs wapenkaart'; e2.style.opacity = 0; e2.textContent = w.naam; document.getElementById('prijzen')?.append(e2); const k = { ...x, p, kamer: r, el: e2, model: m, glans: Math.random() * 2 }; k.punt = this.punten?.voeg({ p: p.clone().setY(p.y + .05), r: .35, pak: true, tekst: () => ['E', w.naam + ' oppakken'], druk: () => this.net.stuur({ t: 'pak', pid: x.pid }) }); this.pk.set(x.pid, k);
     if (melden) this.net.melding(`Er ligt nu een ${lager(w)}…`, 4);
   }
   vrijePlek(kamer, zaad = .5) {
@@ -150,7 +153,7 @@ export class Wapens {
     houding(w.id, this.anim ? Math.min(1, this.anim.t) : 0, this.p, this.q);
     const g = P.gait || 0, ren = klem((P.speed - 1.8) / 1, 0, 1), bob = Math.sin(P.phase || 0); this.p.x += bob * .012 * g + ren * .04; this.p.y += Math.abs(Math.cos(P.phase || 0)) * .014 * g - ren * .06 - this.wissel * .35 - P.crouch * .01; if (!this.anim) this.p.y += Math.sin(this.t * 1.3) * .003;
     if (ren && !this.anim) this.q.premultiply(qr.setFromAxisAngle(V(1, 0, 0), -ren * .5));
-    m.mesh.position.copy(this.p).applyQuaternion(this.qLag).add(c.position); m.mesh.quaternion.copy(this.qLag).multiply(this.q); m.mesh.updateMatrixWorld(); m.licht(c.position.x, c.position.y - .2, c.position.z); m.mat.color.setScalar(this.spel.zak ? .28 : 1); /* zo dicht bij de zaklamp zou het wapen anders uitbleken */
+    m.mesh.position.copy(this.p).applyQuaternion(this.qLag).add(c.position); m.mesh.quaternion.copy(this.qLag).multiply(this.q); m.mesh.updateMatrixWorld(); m.licht(c.position.x, c.position.y - .2, c.position.z); m.mat.color.setScalar(this.spel.zak ? .07 : .5); /* zo dicht bij de zaklamp zou het wapen anders uitbleken */
     // details: de schokstok knettert als hij geladen is, het pompstuk schuift
     if (w.id === 'pook') { m.gloed(.5 + Math.sin(this.t * 7) * .12); if (Math.random() < dt * 5) this.fx.vonken(this.wereld(V(0, .6, 0)), 1, { kleur: [2, .8, .2], snel: .25, leven: .7, grootte: .005, zwaar: -.12 }); } if (w.id === 'flits') m.gloed(this.klaar > 0 ? .02 : .25); if (w.id === 'ziel') { m.gloed(this.klaar > 0 ? .15 : .8 + Math.sin(this.t * 3) * .25); if (this.klaar <= 0 && Math.random() < dt * 4) this.fx.vonken(this.wereld(V(0, .23, 0)), 1, { kleur: [.6, 1.4, 1.8], snel: .15, leven: 1.1, grootte: .006, zwaar: -.1 }); }
     if (w.id === 'schokstok' || w.id === 'stroom') { m.gloed(this.klaar > 0 ? .02 : .35 + Math.sin(this.t * 23) * .12); if (w.id === 'schokstok' && this.klaar <= 0 && Math.random() < dt * 2.5) { const a1 = this.wereld(V(.011, .413, 0)), a2 = this.wereld(V(-.011, .413, 0)); this.fx.boog(a1, a2, { leven: .07, dik: .003, kar: .5, sterk: .8 }); this.player.audio?.knetter?.(a1.toArray(), .15); } }
@@ -161,7 +164,7 @@ export class Wapens {
   wereld(lokaal) { return lokaal.applyMatrix4(this.hand[this.keus].mesh.matrixWorld); }
   // ---- aanvallen ----
   slaan() {
-    if (this.player.neer || this.spel.vast || this.player.zit || this.klaar > 0 || this.anim || this.wissel > .3) return; const w = WAPENS[this.keus]; this.klaar = w.wacht; this.anim = { t: 0, geraakt: false };
+    if (!this.mag(this.keus) || this.player.neer || this.spel.vast || this.player.zit || this.klaar > 0 || this.anim || this.wissel > .3) return; const w = WAPENS[this.keus]; this.klaar = w.wacht; this.anim = { t: 0, geraakt: false }; if (w.soort === 'schiet') this.slijt(w);
     const g = this.player.audio, p = this.camera.position.toArray(); if (w.soort !== 'schiet') { setTimeout(() => g?.zwaai?.(p, w.id === 'bijl' ? 1.3 : w.id === 'schokstok' ? .6 : 1), w.duur * w.slag * 600); }
   }
   doelen() { return this.mon.doelen ? this.mon.doelen() : this.mon.st.map((s, i) => ({ i, p: V(s.pos.x, s.pos.y + 1.2, s.pos.z), r: .45 })).filter((d, i) => this.mon.st[i].modus !== 4); }
@@ -190,7 +193,7 @@ export class Wapens {
   // een monster geraakt: effect hier, de klap zelf rekent de leider uit
   treffer(doel, w, f, k = 1) {
     const g = this.player.audio, s = this.mon.st[doel.i]; if (!s) return; const wi = WAPENS.indexOf(w); this.net.stuur({ t: 'mslag', i: doel.i, w: wi, x: +f.x.toFixed(2), z: +f.z.toFixed(2), k: +k.toFixed(2) });
-    if (this.mon.leider) this.mon.slag(doel.i, wi, f.x, f.z, this.net.id, k); this.mon.knik?.(doel.i, f, w.schade * k);
+    if (w.soort !== 'schiet') this.slijt(w); if (this.mon.leider) this.mon.slag(doel.i, wi, f.x, f.z, this.net.id, k); this.mon.knik?.(doel.i, f, w.schade * k);
     if (!['stroom', 'schokstok', 'flits', 'ziel'].includes(w.id)) this.fx.bloed(doel.punt, f, Math.round(8 + w.schade * 6 * k)); g?.raakVlees?.(doel.punt.toArray(), Math.min(1.4, w.schade * k / 2)); this.fx.schud(.18 + w.schade * .08 * k);
   }
   taser(loop, eind, doel, f, muur) {

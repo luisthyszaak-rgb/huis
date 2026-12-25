@@ -21,12 +21,14 @@ class Ronde {
   stroomUit() { if (this.fase !== 'bezig' && this.fase !== 'gehaald') return; this.stroom = 0; this.mstand.generator = {}; this.w.allen({ t: 'stroom', aan: 0 }); }
   begin(zelfde) { // nieuw level: huis terug zoals het was, nieuwe waarden
     clearTimeout(this.uitT); clearTimeout(this.ademT); this.buiten.clear(); const LV = level(this.nr); this.adem = 2; this.verslagen = new Set(); clearTimeout(this.tv); clearTimeout(this.stroomT); const w = this.w; w.ding = new Map(); w.eig = new Map(); this.waarde.clear(); this.basis.clear(); this.kapot.clear(); this.binnen.clear(); this.neer.clear(); this.hp.clear(); this.au.clear(); clearInterval(this.heelT); this.heelT = setInterval(() => this.heel(), 1000); this.heelT.unref?.(); this.geld = 0; this.mst = null; this.stroom = 1; this.mstand = {}; this.beloond.clear(); if (!zelfde) this.zaad = Math.random();
-    let z = this.zaad * 2147483646 + 1 | 0; const rnd = () => (z = z * 16807 % 2147483647) / 2147483647, L = [...this.kandidaten].sort(() => 0).map(x => [x, rnd()]).sort((a, b) => a[1] - b[1]).map(x => x[0]), n = Math.min(L.length, 9 + this.nr * 2); let som = 0;
-    for (const [id, b] of L.slice(0, n)) { const v = Math.max(30, Math.round(b * (.7 + rnd() * .6) / 10) * 10); this.waarde.set(id, v); this.basis.set(id, v); som += v; }
+    let z = this.zaad * 2147483646 + 1 | 0; const rnd = () => (z = z * 16807 % 2147483647) / 2147483647, L = [...this.kandidaten].sort(() => 0).map(x => [x, rnd()]).sort((a, b) => a[1] - b[1]).map(x => x[0]), n = Math.min(L.length, 9 + this.nr * 2); let som = 0; const trekW = b => Math.max(30, Math.round(b * (.7 + rnd() * .6) / 10) * 10);
+    for (const [id, b] of L.slice(0, n)) { const v = trekW(b); this.waarde.set(id, v); this.basis.set(id, v); som += v; }
+    // meer spelers = meer buit, een hoger doel en meer monsters; wat er extra bij kan komen ligt nu al vast
+    this.rest = L.slice(n, n + 21).map(([id, b]) => [id, trekW(b)]); this.som = this.som1 = som; this.extraN = 0; const EX = ['luis', 'spin', 'licht', 'pop', 'slager', 'schim', 'krijs'].filter(s => LEVELS.findIndex(l => l.wezens.includes(s)) < this.nr - 1); this.extraM = [0, 1, 2].map(() => EX.length ? EX[rnd() * EX.length | 0] : 'luis');
     // zijopdrachten: twee per ronde, met een bonus
     const ZIJ = [['heel', 'Laat niets kapotgaan', 300 + this.nr * 100, 1], ['kelder', 'Haal 3 dingen uit de kelder', 250 + this.nr * 80, 3], ['zolder', 'Haal 2 dingen van de zolder', 250 + this.nr * 80, 2], ['monster', 'Versla of verdoof een monster', 400 + this.nr * 100, 1], ['snel', 'Haal het doel binnen 6 minuten', 350 + this.nr * 100, 1]].filter(z => z[0] === 'kelder' ? [...this.waarde.keys()].filter(k => this.kamer.get(k) === 'k').length >= 3 : z[0] === 'zolder' ? [...this.waarde.keys()].filter(k => this.kamer.get(k) === 'z').length >= 2 : true);
     this.zij = ZIJ.map(z => [z, rnd()]).sort((a, b) => a[1] - b[1]).slice(0, 2).map(([z]) => ({ s: z[0], tekst: z[1], bonus: z[2], nodig: z[3], tel: 0, klaar: 0 })); this.start = Date.now();
-    this.doel = LV.finale ? 0 : Math.max(100, Math.round(som * Math.min(.6, .34 + .03 * this.nr) / 50) * 50); this.fase = 'bezig'; this.msoort = [...LV.wezens]; if (LV.finale) this.zij = []; this.monsters = this.msoort.length;
+    this.meet(); this.fase = 'bezig'; if (LV.finale) this.zij = []; this.monsters = this.msoort.length;
     // de hoofdopdracht van dit level, hoogstens twee gemiste van vorige levels, en twee extra
     if (!zelfde) { const over = HOOFD.slice(0, this.nr - 1).filter((m, i) => !this.klaarMis.has(m) && LEVELS[i].wapen > 0 && !this.heeft(LEVELS[i].wapen)).slice(-2);
       const extra = Object.keys(EXTRA).filter(m => this.nr >= EXTRA[m][0] && !(EXTRA[m][1] > 0 && this.heeft(EXTRA[m][1]))).map(m => [m, rnd() - (EXTRA[m][1] > 0 ? .5 : 0)]).sort((a, b) => a[1] - b[1]).slice(0, LV.finale ? 0 : 2).map(x => x[0]);
@@ -36,6 +38,12 @@ class Ronde {
     if (this.nr >= 2 && !LV.finale && (this.nr === 2 || Math.random() < .5)) this.stroomT = setTimeout(() => this.stroomUit(), (60 + Math.random() * 90) * 1000);
     w.allen({ t: 'ronde', ...this.stand(), wacht: zelfde ? 20 : 30, zelfde: zelfde ? 1 : 0 });
   }
+  // doelbedrag, buit en monsters volgens hoeveel spelers er zijn; geeft terug wat er aan buit bij kwam
+  meet() {
+    const LV = level(this.nr), n = Math.max(1, this.w.sp.size), bij = []; while (!LV.finale && this.extraN < (n - 1) * 3 && this.rest.length) { this.extraN++; const [k, v] = this.rest.shift(); if (this.waarde.has(k) || this.kapot.has(k)) continue; this.waarde.set(k, v); this.basis.set(k, v); this.som += v; bij.push([k, v]); }
+    this.doel = LV.finale ? 0 : Math.max(100, Math.round(Math.min(this.som * .72, this.som1 * Math.min(.62, .46 + .018 * this.nr) * (1 + .28 * (n - 1))) / 50) * 50); this.msoort = [...LV.wezens, ...this.extraM.slice(0, n >= 7 ? 3 : n >= 5 ? 2 : n >= 3 ? 1 : 0)]; this.monsters = this.msoort.length; return bij;
+  }
+  schaal() { if (this.fase !== 'bezig' || !this.rest) return; const oud = this.doel, m = this.msoort.join(), bij = this.meet(); if (oud === this.doel && m === this.msoort.join() && !bij.length) return; this.w.allen({ t: 'schaal', doel: this.doel, waarde: bij, msoort: this.msoort, n: this.w.sp.size, op: this.doel > oud ? 1 : 0 }); this.doelCheck(); }
   // levenspunten: 100 is heel. Wie een tijdje niet geraakt wordt, komt langzaam weer bij.
   leven(d, n, s) { n = Math.max(0, Math.min(100, Math.round(n))); if (n >= 100) this.hp.delete(d); else this.hp.set(d, n); this.w.allen({ t: 'leven', id: d, hp: n, s }); }
   heel() { if (this.fase !== 'bezig' && this.fase !== 'gehaald') return; const nu = Date.now(); for (const [d, n] of [...this.hp]) if (!this.w.sp.has(d)) this.hp.delete(d); else if (!this.neer.has(d) && nu - (this.au.get(d) || 0) > 9000) this.leven(d, n + 3); }
@@ -59,7 +67,7 @@ class Ronde {
     else if (m.t === 'gweg' && Number.isInteger(m.i) && m.i >= 0 && m.i < 6) { const L = this.w.sp.get(this.w.leider); if (L && L !== p) L.l.stuur(JSON.stringify({ t: 'gweg', i: m.i, wie: p.id })); }
     else if (m.t === 'mweg' && p.id === this.w.leider) this.telZij('monster');
     else if (m.t === 'mdood' && p.id === this.w.leider && WEZENS[m.s] && m.s !== 'jong') { // een monster verslaan levert een deel van het doel op (één keer per soort per level)
-      this.telZij('monster'); if (this.verslagen.has(m.s) || !this.doel) return this.w.allen({ t: 'verslagen', s: m.s, v: 0, geld: this.geld }); this.verslagen.add(m.s); const v = Math.round(this.doel * (level(this.nr).wezens[0] === m.s ? .35 : .15) / 10) * 10; this.geld += v; this.w.allen({ t: 'verslagen', s: m.s, v, geld: this.geld }); this.doelCheck(); }
+      this.telZij('monster'); if (this.verslagen.has(m.s) || !this.doel) return this.w.allen({ t: 'verslagen', s: m.s, v: 0, geld: this.geld }); this.verslagen.add(m.s); const v = Math.round(this.doel * (level(this.nr).wezens[0] === m.s ? .25 : .12) / 10) * 10; this.geld += v; this.w.allen({ t: 'verslagen', s: m.s, v, geld: this.geld }); this.doelCheck(); }
     else if (m.t === 'buiten' && this.nr >= AANTAL_LEVELS && this.fase === 'bezig' && this.mstand.uit?.open && !this.neer.has(p.id) && !this.buiten.has(p.id)) { this.buiten.add(p.id); this.w.allen({ t: 'buiten', id: p.id }); if (this.buiten.size === 1) this.uitT = setTimeout(() => this.ontsnapt(), 30000); this.checkUit(); }
     else if (m.t === 'opnieuw' && this.fase === 'ontsnapt') { this.nieuw(); this.fase = 'bezig'; this.begin(); }
     else if (m.t === 'trek' && id(m.d) && Array.isArray(m.o) && Array.isArray(m.p) && [...m.o, ...m.p].length === 6 && [...m.o, ...m.p].every(x => Number.isFinite(x) && Math.abs(x) < 40)) this.w.allen({ t: 'trek', wie: p.id, d: m.d, o: m.o, p: m.p, los: m.los ? 1 : 0 }, p);
@@ -106,9 +114,9 @@ export class Wereld {
     let id = 1; while (this.sp.has(id)) id++; const bezet = new Set([...this.sp.values()].map(p => p.kleur)); let kleur = Number.isInteger(m.kleur) && m.kleur >= 0 && m.kleur < 8 ? m.kleur : 0; for (let i = 0; i < 8 && bezet.has(kleur); i++) kleur = (kleur + 1) % 8; // iedereen een eigen kleur
     const p = { id, l, kleur, naam: String(m.naam || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '').trim().slice(0, 16) || 'Robot ' + id, s: null, vers: false, mic: false, kl: (Array.isArray(m.kl) ? m.kl : []).slice(0, 3).map((x, i) => Number.isInteger(x) && x >= 0 && x < [7, 6, 4][i] ? x : 0) };
     l.stuur({ t: 'welkom', id, kleur, spelers: [...this.sp.values()].map(q => ({ id: q.id, naam: q.naam, kleur: q.kleur, mic: q.mic, s: q.s, kl: q.kl })), ronde: this.r.stand(), mst: this.r.mst, leider: this.leider, ding: [...this.ding].map(([k, v]) => [k, ...v]), eig: [...this.eig].map(([k, e]) => [k, e.wie, e.vast]), doel: [...this.doel], lamp: [...this.lamp], act: [...this.act] });
-    this.sp.set(id, p); this.allen({ t: 'erbij', id, naam: p.naam, kleur, kl: p.kl }, p); this.kiesLeider(); return p;
+    this.sp.set(id, p); this.allen({ t: 'erbij', id, naam: p.naam, kleur, kl: p.kl }, p); this.kiesLeider(); this.r.schaal(); return p;
   }
-  buiten(p) { this.sp.delete(p.id); this.geefDoor(p); this.allen({ t: 'weg', id: p.id }); this.r.neer.delete(p.id); this.r.hp.delete(p.id); if (!this.sp.size) { clearTimeout(this.r.tv); this.leeg(); this.r.nieuw(); this.leider = 0; return; } this.r.buiten.delete(p.id); this.kiesLeider(); this.r.check(); }
+  buiten(p) { this.sp.delete(p.id); this.geefDoor(p); this.allen({ t: 'weg', id: p.id }); this.r.neer.delete(p.id); this.r.hp.delete(p.id); if (!this.sp.size) { clearTimeout(this.r.tv); this.leeg(); this.r.nieuw(); this.leider = 0; return; } this.r.buiten.delete(p.id); this.kiesLeider(); this.r.schaal(); this.r.check(); }
   kiesLeider() { const L = [...this.sp.values()], q = L.find(x => !x.weg) || L[0], n = q ? q.id : 0; if (n !== this.leider) { this.leider = n; this.allen({ t: 'leider', id: n }); } } // de leider rekent de monsters uit
   // wat iemand in beweging had gaat naar een ander, zodat het gewoon verder valt
   geefDoor(p) { const L = []; for (const [k, e] of this.eig) if (e.wie === p.id) L.push(k); if (!L.length) return; const a = [...this.sp.values()].find(q => q !== p && !q.weg); for (const k of L) if (a) this.eig.set(k, { wie: a.id, vast: 0 }); else this.eig.delete(k); this.allen({ t: 'over', wie: a?.id || 0, d: L }); }

@@ -6,18 +6,18 @@ export const WAPEN_IDS = ['knuppel', 'koevoet', 'bijl', 'schokstok', 'stroom', '
 export const SOORTEN = ['luis', 'spin', 'licht', 'pop', 'slager', 'schim', 'broed', 'krijs', 'dirigent', 'baas', 'jong'];
 const w = id => WAPEN_IDS.indexOf(id);
 
-// pijn = wat één klap van je 100 levenspunten afhaalt (alleen de Huisbaas velt je in één keer); hp = hoeveel hij aankan; zwak = wapens die dubbel zo hard aankomen; bonus = deel van het doelbedrag dat je krijgt als je hem verslaat
+// pijn = wat één klap van je 100 levenspunten afhaalt (alleen de Huisbaas velt je in één keer); hp = hoeveel hij aankan; zwak = wapens die anderhalve keer zo hard aankomen; bonus = deel van het doelbedrag dat je krijgt als je hem verslaat
 export const WEZENS = {
-  luis: { pijn: 34, naam: 'De Luisteraar', hp: 6, zwak: ['koevoet', 'bijl'] },
-  spin: { pijn: 25, naam: 'De Spin', hp: 3, zwak: ['bijl', 'pook'] },
-  licht: { pijn: 35, naam: 'De Lichtvreter', hp: 8, zwak: ['zwaard', 'pook'] },
-  pop: { pijn: 40, naam: 'De Paspop', hp: 8, zwak: ['schokstok', 'stroom'] },
-  slager: { pijn: 70, naam: 'De Slager', hp: 15, zwak: ['pook', 'zwaard'] },
-  schim: { pijn: 40, naam: 'De Schim', hp: 9, zwak: ['zwaard', 'boog'] },
-  broed: { pijn: 60, naam: 'De Broedmoeder', hp: 18, zwak: ['stroom', 'pook'] },
-  krijs: { pijn: 45, naam: 'De Krijser', hp: 11, zwak: ['hagel', 'harpoen'] },
-  dirigent: { pijn: 70, naam: 'De Dirigent', hp: 20, zwak: ['ziel', 'hagel'] },
-  baas: { pijn: 100, naam: 'De Huisbaas', hp: 60, zwak: ['ziel'] },
+  luis: { pijn: 34, naam: 'De Luisteraar', hp: 9, zwak: ['koevoet'] },
+  spin: { pijn: 25, naam: 'De Spin', hp: 4, zwak: ['bijl', 'pook'] },
+  licht: { pijn: 35, naam: 'De Lichtvreter', hp: 12, zwak: ['zwaard', 'pook'] },
+  pop: { pijn: 40, naam: 'De Paspop', hp: 12, zwak: ['schokstok', 'stroom'] },
+  slager: { pijn: 70, naam: 'De Slager', hp: 22, zwak: ['pook', 'zwaard'] },
+  schim: { pijn: 40, naam: 'De Schim', hp: 13, zwak: ['zwaard', 'boog'] },
+  broed: { pijn: 60, naam: 'De Broedmoeder', hp: 26, zwak: ['stroom', 'pook'] },
+  krijs: { pijn: 45, naam: 'De Krijser', hp: 16, zwak: ['hagel', 'harpoen'] },
+  dirigent: { pijn: 70, naam: 'De Dirigent', hp: 28, zwak: ['ziel', 'hagel'] },
+  baas: { pijn: 100, naam: 'De Huisbaas', hp: 80, zwak: ['ziel'] },
   jong: { pijn: 12, naam: 'Spinnenjong', hp: .8, zwak: [] },
 };
 
