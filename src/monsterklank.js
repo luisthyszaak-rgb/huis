@@ -1,0 +1,52 @@
+// De stemmen van de monsters. Alles wordt ter plekke gemaakt. Twee dingen maken een geluid eng:
+// ruwheid (heel snel trillen van de sterkte, 30 tot 150 keer per seconde, zoals bij een echte schreeuw) en stiltes die nooit even lang duren.
+const R = Math.random, tussen = (a, b) => a + R() * (b - a);
+
+export const MONSTERKLANK = {
+  // een keel: zaagtand die trilt en door klinkers (formanten) gaat. f0 -> f1 = toonhoogte, ruw = trillingen per seconde
+  mGrom(p, { f0 = 70, f1 = 50, duur = 1, vol = .5, ruw = 28, diep = .7, vorm = [420, 980], vorm1 = null, adem = .3, aan = .06, wacht = 0, gal = 1 } = {}) {
+    const c = this.c, u = this.plek(p, gal), t = c.currentTime + wacht, uit = c.createGain(), am = c.createGain(), l = c.createOscillator(), lg = c.createGain(), o = c.createOscillator(), o2 = c.createOscillator(), n = c.createBufferSource(), ng = c.createGain(), nf = c.createBiquadFilter(), ng2 = c.createGain();
+    o.type = 'sawtooth'; o2.type = 'square'; for (const [x, k] of [[o, 1], [o2, .503]]) { x.frequency.setValueAtTime(f0 * k, t); x.frequency.exponentialRampToValueAtTime(Math.max(18, f1 * k), t + duur); }
+    n.buffer = this.n; n.loop = true; n.playbackRate.value = .06 + ruw / 900; ng.gain.value = f0 * .35; n.connect(ng); ng.connect(o.frequency); ng.connect(o2.frequency); // ruis op de toonhoogte: een keel is nooit zuiver
+    l.type = 'triangle'; l.frequency.setValueAtTime(ruw * 1.1, t); l.frequency.linearRampToValueAtTime(ruw * .8, t + duur); lg.gain.value = diep * .5; am.gain.value = 1 - diep * .5; l.connect(lg).connect(am.gain);
+    const n2 = c.createBufferSource(); n2.buffer = this.n; n2.loop = true; nf.type = 'bandpass'; nf.frequency.value = vorm[1] * 1.6; nf.Q.value = .8; ng2.gain.value = adem; n2.connect(nf).connect(ng2).connect(am);
+    vorm.forEach((f, i) => { const b = c.createBiquadFilter(), g = c.createGain(); b.type = 'bandpass'; b.Q.value = 5; b.frequency.setValueAtTime(f, t); if (vorm1) b.frequency.linearRampToValueAtTime(vorm1[i], t + duur); g.gain.value = [1.5, .9, .6][i] ?? .5; o.connect(b); o2.connect(b); b.connect(g).connect(am); });
+    uit.gain.setValueAtTime(0, t); uit.gain.linearRampToValueAtTime(vol, t + aan); uit.gain.setValueAtTime(vol, t + duur * .6); uit.gain.exponentialRampToValueAtTime(.0004, t + duur); am.connect(uit).connect(u); for (const x of [o, o2, l]) { x.start(t); x.stop(t + duur + .05); } for (const x of [n, n2]) { x.start(t, R() * 1.5); x.stop(t + duur + .05); }
+  },
+  // natte keelklikken, zoals een dier dat met geluid de kamer aftast
+  mKlik(p, n = 9, vol = .4, snel = .055) { const u = this.plek(p, 1.1); let t = this.c.currentTime; for (let i = 0; i < n; i++) { const f = tussen(700, 1500); this.ruis(u, t, .018, f * 2.4, f, vol, { type: 'bandpass', q: 9, aan: .0008 }); this.toon(u, t, .035, f * .5, f * .28, vol * .5, 'sine', .001); t += snel * (.6 + i / n * 1.1) * tussen(.7, 1.3); } },
+  mNek(p, k = 1) { const u = this.plek(p, .6); let t = this.c.currentTime; for (let i = 0; i < 3 + R() * 4; i++) { this.ruis(u, t, .02, tussen(1800, 3600), 900, .5 * k, { type: 'bandpass', q: 4, aan: .0008 }); this.toon(u, t, .05, 240, 110, .3 * k, 'triangle', .001); t += tussen(.02, .09); } },
+  mPlop(p) { const u = this.plek(p, .8), t = this.c.currentTime; this.toon(u, t, .16, 190, 900, .5, 'triangle', .002); this.toon(u, t + .01, .5, 70, 30, .9, 'sine', .002); this.ruis(u, t, .09, 2600, 400, .8, { aan: .001 }); for (let i = 0; i < 6; i++) this.toon(u, t + .05 + R() * .4, .12, tussen(1500, 4200), 1400, .06, 'sine', .001); },
+  mRek(p, duur = 1) { const u = this.plek(p, .5), t = this.c.currentTime; this.toon(u, t, duur, 120, 420, .1, 'sawtooth', .1); for (let i = 0; i < duur * 26; i++) this.ruis(u, t + i / 26 * tussen(.95, 1.05), .02, 700 + i * 60, 500 + i * 40, .16, { type: 'bandpass', q: 8, aan: .001 }); },
+  mScheur(p, duur = .7) { const u = this.plek(p, 1), t = this.c.currentTime; for (const f of [310, 523, 787, 1210]) { this.toon(u, t, duur, f, f * tussen(1.2, 1.7), .07, 'sawtooth', .02); } this.ruis(u, t, duur, 2200, 5200, .5, { type: 'bandpass', q: 1.8, aan: .03 }); for (let i = 0; i < 9; i++) this.ruis(u, t + R() * duur, .03, 5200, 2100, .3, { type: 'bandpass', q: 5, aan: .001 }); },
+  mHak(p) { const u = this.plek(p, 1.1), t = this.c.currentTime; this.ruis(u, t, .05, 7000, 1800, 1, { aan: .0006 }); this.toon(u, t, .28, 130, 38, 1.1, 'sine', .001); for (const m of [1, 2.76, 5.4]) this.toon(u, t, .7 / m, 640 * m * tussen(.95, 1.05), 630 * m, .16 / m, 'sine', .001); this.mPlop(p); },
+  mHap(p, n = 5) { const u = this.plek(p, .7); let t = this.c.currentTime; for (let i = 0; i < n; i++) { this.ruis(u, t, .09, tussen(1200, 2400), 260, .7, { aan: .002 }); this.toon(u, t, .1, 150, 60, .5, 'triangle', .002); for (let j = 0; j < 4; j++) this.ruis(u, t + R() * .12, .02, tussen(3000, 6000), 2000, .3, { type: 'bandpass', q: 6, aan: .001 }); t += tussen(.16, .32); } },
+  mSlurp(p, duur = 1.4) { const u = this.plek(p, .6), t = this.c.currentTime; this.ruis(u, t, duur, 500, 2600, .5, { type: 'bandpass', q: 4, aan: .2 }); for (let i = 0; i < duur * 14; i++) this.toon(u, t + R() * duur, .06, tussen(180, 420), tussen(500, 900), .12, 'sine', .004); },
+  mRatel(p) { const u = this.plek(p, .4); let t = this.c.currentTime; for (let i = 0; i < 7; i++) { this.ruis(u, t, .012, 5200, 3000, .28, { type: 'bandpass', q: 5, aan: .0006 }); this.toon(u, t, .02, 2100, 1500, .07, 'square', .001); t += .042; } this.toon(u, t + .05, .25, 980, 960, .12, 'sine', .001); this.toon(u, t + .05, .08, 260, 160, .3, 'triangle', .001); },
+  mWand(p, k = 1) { const u = this.plek(p, .8), t = this.c.currentTime; this.toon(u, t, .12, 110, 55, .4 * k, 'sine', .002); this.ruis(u, t, .07, 900, 200, .35 * k, { aan: .002 }); for (let i = 0; i < 4; i++) this.ruis(u, t + .05 + i * tussen(.03, .07), .025, tussen(2200, 3800), 1500, .1 * k, { type: 'bandpass', q: 6, aan: .001 }); },
+  mSchraap(p) { const u = this.plek(p, .9), t = this.c.currentTime; for (const f of [2310, 3140, 4720]) this.toon(u, t, .5, f * tussen(.97, 1.03), f * tussen(.95, 1.08), .022, 'sawtooth', .05); this.ruis(u, t, .5, 4200, 5200, .13, { type: 'bandpass', q: 5, aan: .05 }); },
+  mDoek(p) { const u = this.plek(p, .4), t = this.c.currentTime; for (let i = 0; i < 6; i++) this.ruis(u, t + i * .09, .1, tussen(1800, 3800), 900, .22, { type: 'bandpass', q: 1.4, aan: .03 }); },
+  mSleep(p) { const u = this.plek(p, .6), t = this.c.currentTime; this.ruis(u, t, .55, 700, 420, .35, { type: 'bandpass', q: .8, aan: .12 }); this.klap(p, tussen(.2, .4), 'metaal', 3); },
+  mTik(p, hoog = 0) { const u = this.plek(p, 1.2), t = this.c.currentTime; this.ruis(u, t, .02, hoog ? 3600 : 2600, 1200, .7, { type: 'bandpass', q: 7, aan: .0006 }); this.toon(u, t, .07, hoog ? 1250 : 880, 600, .22, 'triangle', .001); },
+  mKnor(p, k = 1) { let w = 0; for (let i = 0; i < 1 + R() * 3; i++) { this.mGrom(p, { f0: tussen(85, 120), f1: 62, duur: tussen(.14, .3), vol: .6 * k, ruw: 38, vorm: [340, 1100], vorm1: [260, 700], adem: .9, aan: .02, wacht: w }); w += tussen(.2, .42); } },
+  mPiep(p) { this.mGrom(p, { f0: 520, f1: 980, duur: .5, vol: .5, ruw: 66, vorm: [1100, 2500], vorm1: [1700, 3300], adem: .4, aan: .03 }); this.mGrom(p, { f0: 1050, f1: 380, duur: .8, vol: .55, ruw: 74, vorm: [1700, 3300], vorm1: [700, 1900], adem: .5, wacht: .42 }); },
+  mSnik(p) { let w = 0; for (let i = 0; i < 2 + R() * 3; i++) { this.mGrom(p, { f0: tussen(330, 420), f1: tussen(210, 270), duur: tussen(.22, .5), vol: .26, ruw: 11, diep: .5, vorm: [620, 1500], vorm1: [430, 1100], adem: .8, aan: .07, wacht: w, gal: 1.8 }); w += tussen(.3, .55); } },
+  mGil(p, duur = 2.4, k = 1) { this.mGrom(p, { f0: 780, f1: 1240, duur, vol: .55 * k, ruw: 92, diep: .95, vorm: [1100, 2700, 3600], vorm1: [1500, 3300, 4200], adem: .7, aan: .03, gal: 1.8 }); this.mGrom(p, { f0: 410, f1: 610, duur, vol: .4 * k, ruw: 57, diep: .9, vorm: [820, 1900], vorm1: [1200, 2600], adem: .3, aan: .05, gal: 1.8 }); },
+  mFladder(p) { const u = this.plek(p, .4); let t = this.c.currentTime; for (let i = 0; i < 16; i++) { this.ruis(u, t, .025, 900, 300, .2 * Math.sin((i + 1) / 17 * Math.PI), { aan: .006 }); t += .034; } },
+  mZoem(p, duur = 1.6) { const u = this.plek(p, .7), t = this.c.currentTime; for (const [f, v] of [[118, .12], [121.5, .12], [236, .06], [3540, .012]]) this.toon(u, t, duur, f, f * tussen(.9, 1.15), v, 'sawtooth', .25); },
+  mHuis(p) { this.kraak(p, 1.6, .2, .45); const u = this.plek(p, 1.4), t = this.c.currentTime; this.toon(u, t, 1.8, 42, 33, .5, 'triangle', .4); if (R() < .5) for (let i = 0; i < 3; i++) this.toon(u, t + .5 + i * .24, .1, 96, 60, .6, 'sine', .002); },
+  mLach(p) { let w = 0; for (let i = 0; i < 5; i++) { this.mGrom(p, { f0: 88 - i * 5, f1: 60, duur: .2, vol: .55, ruw: 24, vorm: [560, 1150], vorm1: [430, 900], adem: .5, aan: .02, wacht: w, gal: 1.7 }); w += .21 + i * .02; } },
+  mPop(p) { const u = this.plek(p, .9); let t = this.c.currentTime; for (let i = 0; i < 3 + R() * 4; i++) { this.toon(u, t, .06, tussen(480, 900), 420, .2, 'triangle', .001); this.ruis(u, t, .015, 2600, 1200, .25, { type: 'bandpass', q: 6, aan: .0008 }); t += tussen(.05, .2); } },
+  mPiepOor(duur = 3.2) { const u = this.plek(null, 0), t = this.c.currentTime; this.toon(u, t, duur, 3950, 3900, .09, 'sine', .05); this.master.gain.setTargetAtTime(.32, t, .05); this.master.gain.setTargetAtTime(.9, t + duur * .5, duur * .3); },
+  // wat je hoort als er niets bijzonders gebeurt; elk monster heeft zijn eigen stem
+  mStem(soort, p, jaag) {
+    if (soort === 'luis') { if (jaag) this.mGrom(p, { f0: 96, f1: 58, duur: tussen(.5, .9), vol: .6, ruw: 31, vorm: [500, 1250], vorm1: [330, 800], adem: .6 }); else this.mKlik(p, 6 + R() * 10 | 0, .34, tussen(.03, .08)); }
+    else if (soort === 'licht') { R() < .5 ? this.mZoem(p, tussen(.8, 1.8)) : this.mFladder(p); if (jaag) this.mKlik(p, 7, .3, .03); }
+    else if (soort === 'slager') { R() < (jaag ? .45 : .12) ? this.mPiep(p) : this.mKnor(p, jaag ? 1.1 : .7); }
+    else if (soort === 'schim') this.fluister(p);
+    else if (soort === 'krijs') { jaag ? this.mGrom(p, { f0: 300, f1: 190, duur: .7, vol: .4, ruw: 44, vorm: [900, 2100], vorm1: [500, 1400], adem: 1 }) : this.mSnik(p); }
+    else if (soort === 'baas') { R() < .3 ? this.mLach(p) : this.mHuis(p); }
+    else if (soort === 'pop') this.mPop(p);
+    else if (soort === 'spin' || soort === 'broed') { this.mKlik(p, 5 + R() * 6 | 0, soort === 'broed' ? .4 : .2, .03); if (soort === 'broed') this.mGrom(p, { f0: 48, f1: 36, duur: 1, vol: .5, ruw: 19, vorm: [260, 620], adem: .7 }); }
+  },
+};

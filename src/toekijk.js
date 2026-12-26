@@ -20,7 +20,7 @@ export class Toekijk {
   voor(dt) {
     const P = this.player, O = this.opd, mag = (P.neer || O.buitenIk) && (O.fase === 'bezig' || O.fase === 'gehaald'); P.toeschouwer = O.buitenIk && this.wie > 0;
     if (!mag) { this.wacht = 0; this.stop(); return; }
-    this.wacht += dt; if (!this.wie) { if (this.wacht < 2.2) return; const L = this.lijst(); if (!L.length) return; const q = P.pos; L.sort((a, b) => a.st.pos.distanceTo(q) - b.st.pos.distanceTo(q)); this.lijfYaw = P.yaw; this.lijfPitch = P.pitch; if (this.spel.zak) this.spel.zaklamp(false); this.kies(L[0]); this.body.head(true); document.body.classList.add('kijkt-mee'); }
+    this.wacht += dt; if (!this.wie) { if (this.wacht < 2.2 || O.dood?.bezig) return; const L = this.lijst(); if (!L.length) return; const q = P.pos; L.sort((a, b) => a.st.pos.distanceTo(q) - b.st.pos.distanceTo(q)); this.lijfYaw = P.yaw; this.lijfPitch = P.pitch; if (this.spel.zak) this.spel.zaklamp(false); this.kies(L[0]); this.body.head(true); document.body.classList.add('kijkt-mee'); }
     else { this.yaw = P.yaw; this.pitch = P.pitch; }
     P.yaw = this.lijfYaw; P.pitch = this.lijfPitch;
   }

@@ -54,7 +54,7 @@ export class Missies {
   }
   // ---- beloning van de server: een wapen ligt er al (via 'wapens'), of een kostbaar voorwerp ----
   schat(m) {
-    if (m.wapen !== undefined) { this.net.melding(`Een ${WAPENS[m.wapen].naam.toLowerCase()}! Pak het op, het ligt vlak bij ${m.wie}.`, 5); this.player.audio?.kassa(null); return; }
+    if (m.wapen !== undefined) { this.net.melding(`Een ${WAPENS[m.wapen].naam.toLowerCase()}! Het ligt in het luikje vlak bij ${m.wie}.`, 5); this.player.audio?.kassa(null); return; }
     const d = this.net.acts.get(m.d)?.d; if (!d) return; this.opd.waarde.set(m.d, m.w); this.opd.basis.set(m.d, m.w); if (this.opd.weg.has(m.d)) this.opd.toonWeer(m.d); d.group.visible = true;
     const v = this.voet(d); this.spel.vanBuiten(d, -1, [m.p[0], m.p[1] + v + .004, m.p[2], ...d.thuis.slice(3), 2], true); this.glans.push({ p: V(...m.p), tot: performance.now() + 40000 });
     this.net.melding(`${m.wie} vond iets kostbaars (${euro(m.w)}). Breng het naar de kist!`, 5); this.player.audio?.kassa(null);

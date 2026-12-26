@@ -5,8 +5,13 @@ import { Geluid } from './geluid.js';
 
 export const R = .24, EYE = 1.46, HURK = .42; // straal van je lichaam, ooghoogte
 const START = { x: 6.1, y: 0, z: 8.9, yaw: 0 };
+// Trapleuningen: één doorlopende wand langs de trap, zodat je er niet in blijft haken. [x0,x1,z0,z1,y0,y1]
+const LEUNING = [[6.77, 6.87, 3, 6.98, -2.6, 7.2], [6.79, 6.9, 2.9, 3, 0, 2.9], [7.79, 7.86, 3, 7, 6.2, 7.2], [6.77, 7.86, 6.98, 7.02, 6.2, 7.2]];
+// Doodlopende spleten achter meubels waar je zijdelings klem kwam te zitten: dicht voor je lijf, niet voor voorwerpen. [x0,x1,z0,z1,vloer]
+const DICHT = [[8.2, 8.32, 5.5, 6.9, 3.2], [1.76, 3.04, 7.7, 7.78, 0], [.24, .28, 6.4, 7.56, 0], [4.36, 5.04, 7.24, 7.36, 6.2], [11.96, 12.76, .58, .64, 3.2], [2.74, 2.8, 4.8, 6.08, 6.2], [7.48, 7.54, 9.16, 9.76, 0], [8.2, 8.24, 3.44, 3.96, 0], [-6.36, -5.84, -20.42, -20.34, -.2], [13.92, 14.04, -25.52, -25.28, -.3], /* standbeeld, vaten en houtstapel waar je doorheen liep: */ [.38, .7, 9.22, 9.6, 0], [9.2, 9.8, 1.65, 2.36, -2.6], [11.1, 11.32, .66, 1.05, -2.6]].map(([a, b, c, d, y]) => [a, b, c, d, y, y + 1.6]);
+const HOEK = [15, 30, 45, 60, 75].flatMap(g => [g, -g]).map(g => [Math.cos(g * Math.PI / 180), Math.sin(g * Math.PI / 180)]);
 export class Player {
-  constructor(camera, el, boxes) {
+  constructor(camera, el, boxes) { boxes.push(...LEUNING, ...DICHT.filter(b => b[2] > 0)); this.dichtTuin = DICHT.filter(b => b[2] < 0);
     Object.assign(this, { camera, el, boxes, los: [], pos: new THREE.Vector3(START.x, START.y, START.z), vel: new THREE.Vector3(), yaw: START.yaw, pitch: -.04, phase: 0, gait: 0, keys: new Set(), locked: false, crouch: 0, bodyYaw: START.yaw, ogen: START.y + EYE, zit: null, zitT: 0, speed: 0 });
     addEventListener('keydown', e => { this.keys.add(e.code); if (this.locked && /^(Arrow|Space|Control|Tab)/.test(e.code)) e.preventDefault(); });
     addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
@@ -30,7 +35,7 @@ export class Player {
     return h;
   }
   // botsblokken van de tuin, per vierkante meter gesorteerd zodat zoeken snel gaat
-  tuin(L, leef) { this.leef = leef; this.vak = []; for (const b of L) for (let j = Math.floor(b[2] - R); j <= Math.floor(b[3] + R); j++) for (let i = Math.floor(b[0] - R); i <= Math.floor(b[1] + R); i++) { const k = (j + 32) * 40 + i + 12; (this.vak[k] ??= []).push(b); } }
+  tuin(L, leef) { this.leef = leef; this.vak = []; for (const b of [...L, ...this.dichtTuin]) for (let j = Math.floor(b[2] - R); j <= Math.floor(b[3] + R); j++) for (let i = Math.floor(b[0] - R); i <= Math.floor(b[1] + R); i++) { const k = (j + 32) * 40 + i + 12; (this.vak[k] ??= []).push(b); } }
   // geraakt door iets dat vliegt: achteruit geduwd, bij een harde klap omver
   duw(x, z, kracht) { if (!Number.isFinite(x + z + kracht)) return; kracht = Math.min(60, kracht); if (this.zit) this.staOp(); const k = this.kn ??= { x: 0, z: 0 }, v = Math.min(5.5, kracht * .55); const l = Math.hypot(x, z) || 1; k.x += x / l * v; k.z += z / l * v; if (kracht > 9 && !(this.omver > 0)) { this.omver = Math.min(2.6, 1 + kracht * .08); this.pitch = Math.min(1.2, this.pitch + .5); } }
   zet(x, z, y, yaw) { this.pos.set(x, floorAt(x, z, y, 1) ?? y, z); this.ogen = this.pos.y + EYE; this.yaw = this.bodyYaw = yaw; this.zit = null; this.zitT = 0; this.vel.set(0, 0, 0); }
@@ -39,7 +44,7 @@ export class Player {
   update(dt) {
     const k = this.keys, has = (...c) => c.some(x => k.has(x)), on = this.locked && !this.bevroren; let f = 0, s = 0;
     if (on) { f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown'); s = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft'); if (this.stick && !f && !s) { f = this.stick.f; s = this.stick.s; } } // stick: telefoon
-    if (this.zit && this.zitT > .85 && (f || s)) this.staOp();
+    const nu = performance.now(); if (this.gesleurd) { if (nu - this.gesleurd.t > 250) this.gesleurd = null; else { const q = f * 3 + s; if (q && q !== this.gesleurd.q) this.gesleurd.n++; this.gesleurd.q = q; f = s = 0; } } if (nu < (this.omkeerTot || 0)) { f = -f; s = -s; } if (nu < (this.dansTot || 0)) { f = 0; s = Math.sin(nu / 170) > 0 ? 1 : -1; this.yaw += Math.sin(nu / 340) * dt * 1.6; } if (this.zit && this.zitT > .85 && (f || s)) this.staOp();
     this.zitT += ((this.zit ? 1 : 0) - this.zitT) * (1 - Math.exp(-dt * 4.5)); if (!this.zit && this.zitT < .004) this.zitT = 0; if (this.omver > 0) this.omver -= dt; if (this.zit || this.neer || this.toeschouwer || this.omver > 0) f = s = 0;
     const cr = this.neer || this.omver > 0 ? 1 : on && !this.zit && (has('KeyC', 'ControlLeft') || this.hurkVast || (this.crouch > .4 && this.laag())) ? 1 : 0; this.crouch += (cr - this.crouch) * (1 - Math.exp(-dt * 9));
     const sp = (has('ShiftLeft', 'ShiftRight') || this.renVast || this.stick?.ren ? 2.6 : 1.4) * (1 - .5 * this.crouch) * (performance.now() < (this.snelTot || 0) ? 1.35 : 1) * (performance.now() < (this.traagTot || 0) ? .55 : 1) * (this.last || 1), l = Math.max(1, Math.hypot(f, s)), sn = Math.sin(this.yaw), cs = Math.cos(this.yaw);
@@ -47,7 +52,7 @@ export class Player {
     const ox = this.pos.x, oz = this.pos.z;
     if (!this.zit) {
       const st = Math.ceil(Math.hypot(this.vel.x, this.vel.z) * dt / .04) || 1;
-      for (let i = 0; i < st; i++) { const nx = this.pos.x + this.vel.x * dt / st, nz = this.pos.z + this.vel.z * dt / st; let h; if ((h = this.free(nx, nz)) !== null) { this.pos.x = nx; this.pos.z = nz; this.pos.y = h; } else if ((h = this.free(nx, this.pos.z)) !== null) { this.pos.x = nx; this.pos.y = h; this.vel.z *= .5; } else if ((h = this.free(this.pos.x, nz)) !== null) { this.pos.z = nz; this.pos.y = h; this.vel.x *= .5; } else { this.vel.multiplyScalar(0); this.losmaken(); } }
+      for (let i = 0; i < st; i++) { const nx = this.pos.x + this.vel.x * dt / st, nz = this.pos.z + this.vel.z * dt / st; const h = this.free(nx, nz); if (h !== null) { this.pos.x = nx; this.pos.z = nz; this.pos.y = h; } else if (!this.glij(nx - this.pos.x, nz - this.pos.z)) { this.vel.multiplyScalar(0); this.losmaken(); break; } }
     } else { const z = this.zit, t = 1 - Math.exp(-dt * 4.5); this.pos.x += (z.x - this.pos.x) * t; this.pos.z += (z.z - this.pos.z) * t; this.pos.y = z.vloer; }
     const v = this.zit ? 0 : Math.hypot(this.pos.x - ox, this.pos.z - oz) / Math.max(dt, 1e-4); this.speed = v; const old = this.phase; this.phase += v * dt / (.5 + v * .14) * Math.PI; this.gait += (Math.min(1, v / 1.2) - this.gait) * (1 - Math.exp(-dt * 8));
     if (this.test) { this.phase = this.test; this.gait = 1; }
@@ -57,9 +62,15 @@ export class Player {
     else { let d = this.yaw - this.bodyYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const lim = .7 - .65 * this.gait; if (Math.abs(d) > lim) this.bodyYaw += (d - Math.sign(d) * lim) * (1 - Math.exp(-dt * 9)); }
     if (dt >= 1 && !this.zit) this.bodyYaw = this.yaw;
     const bob = this.gait * .5, zy = this.zitT, doel = this.pos.y + (EYE - HURK * this.crouch) * (1 - zy) + (this.zit || zy ? (this.zitH ?? 1.2) * zy : 0); if (this.zit) this.zitH = this.zit.h - this.zit.vloer + (this.zit.plat ? .76 : .95);
-    const dl = this.neer ? this.pos.y + .3 : this.omver > 0 ? this.pos.y + .42 : doel; this.ogen += (dl - this.ogen) * (dt >= 1 ? 1 : 1 - Math.exp(-dt * 14)); const y = this.ogen + Math.cos(this.phase * 2) * .017 * bob + Math.sin(performance.now() / 1700) * .0025, sway = Math.sin(this.phase) * .012 * bob;
+    const dl = this.neer ? this.pos.y + .3 : this.gesleurd ? this.pos.y + .5 : this.omver > 0 ? this.pos.y + .42 : doel; this.ogen += (dl - this.ogen) * (dt >= 1 ? 1 : 1 - Math.exp(-dt * 14)); const y = this.ogen + Math.cos(this.phase * 2) * .017 * bob + Math.sin(performance.now() / 1700) * .0025, sway = Math.sin(this.phase) * .012 * bob;
     this.camera.position.set(this.pos.x + cs * sway, y, this.pos.z - sn * sway); this.camera.rotation.set(this.pitch, this.yaw, -sway * .22, 'YXZ');
     if (this.zit?.plat && !this.gelegen) { this.gelegen = true; this.pitch = .9; } if (!this.zit) this.gelegen = false;
+  }
+  // Loop je ergens tegenaan, dan glijd je er langs: van alle richtingen die vrij zijn neem je degene die het meest lijkt op waar je heen wilt.
+  glij(dx, dz) {
+    const l = Math.hypot(dx, dz); if (l < 1e-6) return true; const L = [[dx, 0, dx * dx / l], [0, dz, dz * dz / l]]; for (const [c, s] of HOEK) L.push([(dx * c - dz * s) * c, (dx * s + dz * c) * c, l * c * c]); L.sort((a, b) => b[2] - a[2]);
+    for (const [x, z, w] of L) { if (w < l * .03) break; const h = this.free(this.pos.x + x, this.pos.z + z); if (h === null) continue; this.pos.x += x; this.pos.z += z; this.pos.y = h; const k = Math.hypot(this.vel.x, this.vel.z) / l; this.vel.x += (x * k - this.vel.x) * .5; this.vel.z += (z * k - this.vel.z) * .5; return true; }
+    return this.free(this.pos.x, this.pos.z) !== null && !(this.vel.x *= .3, this.vel.z *= .3, false);
   }
   laag() { const { x, y, z } = this.pos; return y > 6 && 9.7 - Math.abs(x - 6.5) * .4545 - y < 1.72; }
   // Zit je ineens klem (er viel iets op je plek), dan schuif je naar de dichtstbijzijnde vrije plek.

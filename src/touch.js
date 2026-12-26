@@ -82,14 +82,14 @@ export function telefoon({ player, spel }) {
   // knoppen
   const groot = f => f && f.act.type === 'los' && S.groot(f.act) && f.act.d?.p; let sleep = false, duwT = 0;
   const neer = { slaan: () => tik('KeyQ'),
-    // E: iets zwaars houd je vast zolang je duim erop blijft; al de rest is één tik
-    e: () => { const f = S.vast ? null : S.richt(); if (groot(f) && !f.act.zit && !S.gekanteld(f.act.d) && !S.punten?.nu) { S.sleepBegin(f.act.d, f.p); sleep = !!S.sleep; if (sleep) return; } toets('KeyE'); },
+    // E is altijd één tik: pakken, openen, of iets zwaars vastpakken en bij de volgende tik weer loslaten
+    e: () => toets('KeyE'),
     // duwen: tik = omstoten of gooien; vasthouden op een stoel of tafel = verslepen
     duw: () => { if (S.vast) return S.gooi(); const f = S.richt(); if (!f || f.act.type !== 'los') { S.schouder?.(); return; } if (groot(f)) duwT = setTimeout(() => { duwT = 0; S.sleepBegin(f.act.d, f.p); sleep = !!S.sleep; }, 260); else S.stoot(f.act.d, f.p); },
     ren: () => { player.renVast = !player.renVast; if (player.renVast && player.hurkVast) neer.hurk(); knopje('ren').classList.toggle('aan', player.renVast); },
     hurk: () => { player.hurkVast = !player.hurkVast; if (player.hurkVast) renUit(); knopje('hurk').classList.toggle('aan', player.hurkVast); },
     tas: () => tas($('tTas').hidden) };
-  const op = { e: () => { if (sleep) { sleep = false; S.sleepEind(); } else toets('KeyE', true); }, duw: () => { if (duwT) { clearTimeout(duwT); duwT = 0; const f = S.richt(); if (f?.act.type === 'los') S.stoot(f.act.d, f.p); } if (sleep) { sleep = false; S.sleepEind(); } } };
+  const op = { e: () => toets('KeyE', true), duw: () => { if (duwT) { clearTimeout(duwT); duwT = 0; const f = S.richt(); if (f?.act.type === 'los') S.stoot(f.act.d, f.p); } if (sleep) { sleep = false; S.sleepEind(); } } };
   for (const b of laag.querySelectorAll('#tKnoppen button')) { const k = b.dataset.k, uit = e => { if (!b.classList.contains('in')) return; e.preventDefault(); b.classList.remove('in'); weg(e); op[k]?.(); };
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!player.locked) return; b.setPointerCapture?.(e.pointerId); b.classList.add('in'); vinger.set(e.pointerId, [e.clientX, e.clientY, 1, 0]); if (k !== 'tas') tas(false); neer[k](); }); b.addEventListener('pointermove', kijk); b.addEventListener('pointerup', uit); b.addEventListener('pointercancel', uit); }
 
@@ -100,7 +100,7 @@ export function telefoon({ player, spel }) {
 
   // de knoppen zeggen wat ze nu doen
   setInterval(() => { if (!player.locked) return; const f = S.kijkt, vast = !!S.vast, pt = S.punten?.nu, red = !player.neer && opd.wie?.(), e = knopje('e'), d = knopje('duw'); const zet = (b, t) => { const s = b.querySelector('span'); if (s.textContent !== t) s.textContent = t; };
-    zet(e, red ? 'Help' : vast ? 'Leg neer' : pt ? pt.houd ? 'Houd vast' : pt.pak ? 'Pak' : 'Gebruik' : f ? groot(f) && !f.act.zit ? 'Til op' : f.act.type === 'los' && !f.act.groot ? 'Pak' : f.act.type === 'draai' || f.act.type === 'schuif' ? 'Open' : 'Gebruik' : 'Pak / E'); e.classList.toggle('kan', !!(red || vast || pt || f)); zet(d, vast ? 'Gooi' : 'Duw'); d.classList.toggle('vol', vast); d.classList.toggle('kan', vast || f?.act.type === 'los'); const w = spel.wap; if (w) zet(knopje('slaan'), w.soort() === 'schiet' ? 'Schiet' : 'Slaan'); if (!$('tTas').hidden && player.neer) tas(false); }, 120);
+    zet(e, red ? 'Repareer' : S.sleep ? 'Laat los' : vast ? 'Leg neer' : pt ? pt.houd ? 'Houd vast' : pt.pak ? 'Pak' : 'Gebruik' : f ? f.act.type === 'los' && !groot(f) ? 'Pak' : groot(f) && (opd.prijs(f.act) || !f.act.zit) ? 'Trek mee' : f.act.type === 'draai' || f.act.type === 'schuif' ? 'Open' : 'Gebruik' : 'Pak / E'); e.classList.toggle('kan', !!(red || vast || pt || f)); zet(d, vast ? 'Gooi' : 'Duw'); d.classList.toggle('vol', vast); d.classList.toggle('kan', vast || f?.act.type === 'los'); const w = spel.wap; if (w) zet(knopje('slaan'), w.soort() === 'schiet' ? 'Schiet' : 'Slaan'); if (!$('tTas').hidden && player.neer) tas(false); }, 120);
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && player.locked && player.wasVol) stop(); player.wasVol = !!document.fullscreenElement; });
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   addEventListener('contextmenu', e => e.preventDefault());
