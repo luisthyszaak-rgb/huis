@@ -16,6 +16,8 @@ export const shared = {
   maan: { value: new THREE.Vector3(.5, .7, 1) }, zakOn: { value: 0 },
   // tuin: maanschaduw, tijd (wind, mist), lantaarns [plek, bereik; min = alleen in het kot], dikte van de mist, het kot
   tS: { value: dummy }, tM: { value: new THREE.Matrix4() }, tTijd: { value: 0 }, tL: { value: vec(5, THREE.Vector4, 0, -90, 0, 1) }, tC: { value: vec(5, THREE.Vector3) }, tDik: { value: 1 }, tKot: { value: new THREE.Vector4(...TUIN.kot) }, tZon: { value: new THREE.Vector3(...SUN) },
+  // spiegelende plassen: beeld van onder het water, projectie, [hoogte van het water, aan]
+  kT: { value: dummy }, kM: { value: new THREE.Matrix4() }, kV: { value: new THREE.Vector2(0, 0) },
   kaatsP: { value: new THREE.Vector3(0, -50, 0) }, kaatsN: { value: new THREE.Vector3(0, 1, 0) }, kaatsC: { value: new THREE.Vector3() },
 };
 export const kamerU = () => ({ probe: { value: new THREE.Vector3() }, bmin: { value: new THREE.Vector3() }, bmax: { value: new THREE.Vector3() }, refE: { value: new THREE.Vector3(1, 1, 1) }, lamp: { value: new THREE.Vector3() }, gloed: { value: new THREE.Vector3() }, zon: { value: 1 }, dP: { value: vec(DMAX, THREE.Vector4, 0, 0, 0, 0) }, dC: { value: vec(DMAX, THREE.Vector3) } });
@@ -29,6 +31,12 @@ varying vec3 vWp;
 uniform sampler2D pShadow,vlek; uniform mat4 pShadowM; uniform float pOn; uniform vec4 pSph[6],zP[3]; uniform vec3 zD[3];
 uniform vec3 probe,bmin,bmax,refE,lamp,gloed,maan,kaatsP,kaatsN,kaatsC; uniform float zon,zakOn;
 uniform sampler2D tS; uniform mat4 tM; uniform float tTijd,tDik; uniform vec4 tL[5],tKot; uniform vec3 tC[5],tZon;
+uniform sampler2D kT; uniform mat4 kM; uniform vec2 kV;
+// natte vloer: spiegelbeeld uit kT, sterker naarmate je er vlakker overheen kijkt; ruw = uitgesmeerd zoals op nat asfalt
+vec3 natSpiegel(vec3 uit,vec3 dif,vec3 ds,vec3 is,vec3 p,vec3 nv,float nat,float ruw){
+  if(kV.y<.5||nat<.01) return uit; vec3 V=normalize(cameraPosition-p),n=normalize((vec4(nv,0.)*viewMatrix).xyz); vec4 u=kM*vec4(p.x,kV.x,p.z,1.); vec2 q=u.xy/u.w+n.xz*vec2(.05,.09)*min(1.,2./u.w+.2);
+  vec3 k=texture2D(kT,q).rgb; if(ruw>.001){ float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5; k*=.28; for(int i=1;i<4;i++){ float s=(float(i)+j)*ruw; k+=(texture2D(kT,q+vec2(j*ruw*.5,s)).rgb+texture2D(kT,q+vec2(-j*ruw*.5,-s)).rgb)*.12; } }
+  float f=.05+.95*pow(1.-clamp(V.y,0.,1.),3.6); return mix(uit,dif*(1.-f*.7)+ds+k*f,nat); }
 #ifdef BAKE_L
 ${spill}
 centroid varying vec2 vBuv; uniform sampler2D bakeMap,bakeDir;
@@ -142,7 +150,7 @@ if (spotT === spot) console.error('tuin: maanlicht niet gevonden in de shader');
 // mode: 'L' lightmap, 'V' per vertex, 'P' meetpunten (lichaam). eigen = uniforms van een bewegend voorwerp
 export function bakeify(mat, room, mode, eigen) {
   const v = mat.userData.vuil; mat.defines = { ...mat.defines, ['BAKE_' + mode]: '' }; if (mode === 'T') mat.defines.TMIST = MOBIEL ? 3 : 4; if (eigen && mode === 'V') mat.defines.DYN = ''; if (v && mode !== 'P') mat.defines.VUIL = v.toFixed(2);
-  const gl = mat.name === 'gloei', T = mode === 'T' ? { ao: 'mix(.45,1.,smoothstep(-.2,.55,vWp.y))', ...eigen } : null; if (T) eigen = null;
+  const gl = mat.name === 'gloei', kelder = mode === 'L' && (room === 'K1' || room === 'K2'), T = mode === 'T' ? { ao: 'mix(.45,1.,smoothstep(-.2,.55,vWp.y))', ...eigen } : null; if (T) eigen = null;
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, shared, eigen || roomU[room]); if (T?.uniforms) Object.assign(s.uniforms, T.uniforms);
     if (T) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float tTijd,wSterk,wHoog;\n' + (T.vkop || '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (T.vert || ''));
@@ -185,8 +193,12 @@ vAo=ao;
     s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', schaduw).replace('#include <common>', '#include <common>\n' + head + (v ? '\n#ifdef VUIL\nvarying vec3 vGn;\n#endif\n' : ''))
       .replace('#include <color_fragment>', vuil).replace('#include <lights_fragment_begin>', T ? spotT : spot).replace('#include <lights_fragment_maps>', maps).replace('#include <fog_fragment>', 'if(cameraPosition.z<-.3||vWp.z<-.3) gl_FragColor.rgb=tMist(gl_FragColor.rgb,vWp);');
     if (T) { s.fragmentShader = s.fragmentShader.replace('#include <common>\n', '#include <common>\nfloat tAo=1.;\n').replace('void main() {', (T.kop || '') + '\n#define nonPerturbedWereld() normalize((vec4(nonPerturbedNormal,0.)*viewMatrix).xyz)\nvoid main() {\n tAo=' + T.ao + ';\n'); if (T.frag) s.fragmentShader = T.frag(s.fragmentShader); }
+    // kelder: de vloer is lek, in de laagtes staat water
+    if (kelder) s.fragmentShader = s.fragmentShader.replace('void main() {', 'float kPlas=0.;\nvoid main() {').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if(vWp.y<-2.57){ float w=texture2D(vlek,vWp.xz*.083+.37).r*.7+texture2D(vlek,vWp.xz*.34).g*.3; float d=smoothstep(.42,.54,w); kPlas=smoothstep(.49,.55,w); diffuseColor.rgb*=mix(1.,.42,d); roughnessFactor=mix(roughnessFactor,.32,d*.8); roughnessFactor=mix(roughnessFactor,.05,kPlas); }')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if(kPlas>0.){ vec2 g=vWp.xz*1.3; float t=tTijd*.03,h=texture2D(vlek,g+t).r; vec2 r=vec2(texture2D(vlek,g+vec2(.02,0.)+t).r-h,texture2D(vlek,g+vec2(0.,.02)+t).r-h)*.35; normal=normalize(mix(normal,(viewMatrix*vec4(normalize(vec3(r.x,1.,r.y)),0.)).xyz,kPlas)); }')
+      .replace('#include <opaque_fragment>', 'if(kPlas>0.) outgoingLight=natSpiegel(outgoingLight,totalDiffuse,reflectedLight.directSpecular,reflectedLight.indirectSpecular,vWp,normal,kPlas,0.);\n#include <opaque_fragment>');
     if (gl) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=gloed;');
   };
-  mat.customProgramCacheKey = () => 'bake' + mode + (T?.sleutel || '') + !!eigen + (v ? v.toFixed(2) : '') + gl;
+  mat.customProgramCacheKey = () => (kelder ? 'plas' : '') + 'bake' + mode + (T?.sleutel || '') + !!eigen + (v ? v.toFixed(2) : '') + gl;
   return mat;
 }

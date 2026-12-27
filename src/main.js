@@ -4,6 +4,7 @@ import { ruimOp } from './zuinig.js';
 import { buildWorld } from './world.js';
 import { ROOMS, roomAt, buren } from './plan.js';
 import { Post } from './post.js';
+import { Film } from './film.js';
 import { Player } from './player.js';
 import { buildBody, Robot, KLEUREN, KLEDING } from './robot.js';
 import { zichtbaar } from './zicht.js';
@@ -31,8 +32,8 @@ $('c').addEventListener('webglcontextlost', () => { if (TEST) return; document.e
 renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.info.autoReset = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, 1, .04, 100), post = new Post(renderer);
 const laad = laadscherm(MOBIEL), msg = t => { laad.zet(t); (window.laadlog ??= []).push([performance.now() | 0, t]); };
-let scale = MOBIEL ? .5 : .7, expo = 1, dbg = 0, dbgY = 1.1, now = { r: 'HAL', n: 0, zie: new Set() };
-function resize(w = innerWidth, h = innerHeight) { const dpr = Math.min(devicePixelRatio, 1.5) * scale, W = Math.max(2, Math.round(w * dpr)), H = Math.max(2, Math.round(h * dpr)); renderer.setPixelRatio(1); renderer.setSize(W, H, false); post.size(W, H); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+let film = null, scale = MOBIEL ? .5 : .7, expo = 1, dbg = 0, dbgY = 1.1, now = { r: 'HAL', n: 0, zie: new Set() };
+function resize(w = innerWidth, h = innerHeight) { const dpr = Math.min(devicePixelRatio, 1.5) * scale, W = Math.max(2, Math.round(w * dpr)), H = Math.max(2, Math.round(h * dpr)); renderer.setPixelRatio(1); renderer.setSize(W, H, false); post.size(W, H); film?.maat(W, H); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 
 try {
   const world = await buildWorld(scene, renderer, msg);
@@ -45,6 +46,7 @@ try {
       const zie = new Set([K, ...buren(K).filter(b => world.deuren[K].some(d => d.buur === b && world.openheid[d.p.id] > .01))]); world.toon(k => zie.has(k)); body.head(true); const o = world.mirrors.filter(k => k !== m && k.visible); o.forEach(k => k.visible = false); const sc = world.contact.mesh.visible; f.call(m, r, s, c); world.contact.mesh.visible = sc; o.forEach(k => k.visible = true); world.toon(k => now.zie.has(k)); body.head(false);
     };
   }
+  film = new Film({ renderer, scene, world, post });
   const cube = new Float32Array(18), kijk = new THREE.Vector3();
   // tuin: alles wat daar leeft of beweegt; ctx = wat de plekken over jou mogen weten
   const zv = new THREE.Vector3(), pvm = new THREE.Matrix4(), ctx = { p: player.pos, richting: new THREE.Vector3(), ren: false, ziet: (p, h) => { zv.set(p.x, p.y + h, p.z).applyMatrix4(pvm); return zv.z < 1 && zv.z > -1 && Math.abs(zv.x) < 1.12 && Math.abs(zv.y) < 1.25 && !spel.muur(camera.position, new THREE.Vector3(p.x, p.y + h, p.z), Math.max(.3, camera.position.distanceTo(p) - .4)); }, klank: (n, p, ...x) => player.audio?.[n]?.([p.x, p.y, p.z], ...x), schud: k => fx?.schud(k) };
@@ -56,7 +58,7 @@ try {
     mee?.voor(dt); player.update(dt); mee?.camera_(dt); dood?.update(dt); dood?.camera_(dt); spel.update(dt, t); const [hp, hr] = spel.handPunt(); body.update(dt, player, hp, hr || undefined); body.light();
     if (dbg) { const a = player.bodyYaw; camera.position.set(player.pos.x - Math.sin(a) * dbg, player.pos.y + dbgY, player.pos.z - Math.cos(a) * dbg); camera.lookAt(body.root.position.x, player.pos.y + dbgY - .1, body.root.position.z); body.head(true); }
     camera.updateMatrixWorld(); const r = roomAt(camera.position.x, camera.position.y, camera.position.z); now = { r, n: now.n + 1, zie: zichtbaar(camera, r, world.openheid) }; world.toon(k => now.zie.has(k)); buiten(dt, r); spel.licht(now.zie); net?.update(dt, now.zie); vh?.update(dt); if (!vh?.pauze) mon?.update(dt, now.zie); pnt?.update(dt); if (!vh?.pauze) mis?.update(dt); wap?.update(dt); fx?.update(dt); sfeer?.update(dt); for (const b of pop) { b.r.praat = b.praat; b.r.pose(dt, b); b.r.licht(b.pos.y); }
-    const e = exposure(); expo += (e - expo) * (dt > .5 ? 1 : 1 - Math.exp(-dt * (e < expo ? 2.6 : .9))); renderer.info.reset(); if (world.maanramen.has(r) || r === 'TUIN') body.shadow(renderer); post.render(scene, camera, expo, t); mee?.na();
+    const e = exposure(); expo += (e - expo) * (dt > .5 ? 1 : 1 - Math.exp(-dt * (e < expo ? 2.6 : .9))); renderer.info.reset(); if (world.maanramen.has(r) || r === 'TUIN') body.shadow(renderer); film.voor(camera, now, body); film.lucht(camera, now, sfeer?.L); post.render(scene, camera, expo, t); mee?.na();
   }
 
   if (q.has('e2e')) { scale = 1; Object.defineProperty(window, 'devicePixelRatio', { value: 1 }); resize(960, 540); const foto = async n => { for (let i = 0; i < 3; i++) frame(.6, i); for (let i = 0; i < 3; i++) frame(1 / 60, 3); const blob = await new Promise(r => $('c').toBlob(r)); await fetch(`/save/shots/${n}.png`, { method: 'POST', body: blob }); };
@@ -74,12 +76,12 @@ try {
     }
     const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); log += x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; await fetch('/save/shots/done.txt', { method: 'POST', body: log });
   } else {
-    resize(); addEventListener('resize', () => resize()); window.spel = { player, world, renderer, body, camera, spel, frame, get nu() { return now; }, get schaal() { return scale; } };
+    resize(); addEventListener('resize', () => resize()); window.spel = { player, world, renderer, body, camera, spel, frame, film, post, get nu() { return now; }, get schaal() { return scale; } };
     msg('Beeld klaarzetten'); await renderer.compileAsync?.(scene, camera); frame(1, 0); window.spel.vrij = ruimOp(renderer, scene); laad.klaar(); $('start').classList.add('zichtbaar');
     const meld = t => { try { if ((meld.n = (meld.n || 0) + 1) <= 20) net?.stuur({ t: 'fout', m: String(t).slice(0, 1500) }); } catch { } }; addEventListener('error', e => meld((e.error?.stack || e.message) + ' @' + e.filename + ':' + e.lineno)); addEventListener('unhandledrejection', e => meld('belofte: ' + (e.reason?.stack || e.reason)));
     net = window.spel.net = new Net({ scene, world, player, spel, body, camera }); spel.thuis(); const opd = new Opdracht({ scene, world, player, spel, net, camera }); fx = new FX(scene, camera, renderer); pnt = new Punten({ spel, opd, player, camera }); mon = window.spel.mon = new Monsters({ scene, world, player, spel, net, opd, fx, camera }); wap = window.spel.wap = new Wapens({ scene, world, player, spel, net, opd, mon, camera, fx, punten: pnt }); dood = window.spel.dood = new Dood({ scene, world, player, spel, net, opd, mon, camera, fx, body }); mis = window.spel.mis = new Missies({ scene, world, player, spel, net, opd, mon, camera, fx, punten: pnt }); wap.berg = new Bergplekken({ world, player, spel, opd, punten: pnt }); sfeer = window.spel.sfeer = new Sfeer({ scene, world, player, spel, net, opd, mon, camera, post, fx }); vh = window.spel.vh = new Verhaal({ scene, world, player, spel, net, opd, mon, mis, wap, fx, camera, pnt, post }); begin({ net, player, spel, opd, KLEUREN, KLEDING, verhaal: vh }); mee = window.spel.mee = new Toekijk({ net, opd, player, spel, camera, body }); dood.mee = mee; telefoon({ player, spel: window.spel });
     let last = performance.now(), acc = 0, n = 0; const loop = t => { const dt = Math.min(.05, (t - last) / 1000), raw = t - last; last = t; if (q.has('test')) { requestAnimationFrame(loop); if (q.get('test') !== 'loop') return; }
-      if (raw < 200) { acc += raw; n++; } if (n >= 20) { const ms = acc / n; acc = n = 0; const s = ms > 27 ? Math.max(.42, scale * Math.max(.75, Math.sqrt(23 / ms))) : ms < 17.5 && scale < 1 ? Math.min(1, scale * 1.06) : scale; if (Math.abs(s - scale) > .01) { scale = s; resize(); } } if (!q.has('test')) requestAnimationFrame(loop); try { frame(dt, t / 1000); } catch (e) { const k = String(e.message); if (!(loop.fout ??= new Set()).has(k)) { loop.fout.add(k); console.error(e); meld('beeld: ' + e.stack); } } };
+      if (raw < 200) { acc += raw; n++; } if (n >= 20) { const ms = acc / n; acc = n = 0; film.tempo(ms, scale); const s = ms > 27 ? Math.max(.42, scale * Math.max(.75, Math.sqrt(23 / ms))) : ms < 17.5 && scale < 1 ? Math.min(1, scale * 1.06) : scale; if (Math.abs(s - scale) > .01) { scale = s; resize(); } } if (!q.has('test')) requestAnimationFrame(loop); try { frame(dt, t / 1000); } catch (e) { const k = String(e.message); if (!(loop.fout ??= new Set()).has(k)) { loop.fout.add(k); console.error(e); meld('beeld: ' + e.stack); } } };
     requestAnimationFrame(loop);
   }
 } catch (e) { console.error(e); laad.fout(e.message); if (TEST) fetch('/save/shots/done.txt', { method: 'POST', body: 'FOUT ' + e.stack }); }
