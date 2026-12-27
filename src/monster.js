@@ -53,7 +53,7 @@ function maakVorm() {
   return vorm = mergeGeometries(D);
 }
 
-class Lijf { // het zichtbare monster
+export class Lijf { // het zichtbare monster
   constructor(scene, world) {
     const g = vorm || maakVorm(); this.soort = 'luis'; this.world = world; this.U = Object.assign(kamerU(), { cube: { value: Array.from({ length: 6 }, () => V(.2, .2, .2)) } }); this.mat = maakMat(this.U, { lakKleur: { value: new THREE.Color(0x8f8c7c) }, praat: { value: 0 }, seed: { value: .77 } }); this.mat.envMap = world.env.HAL.e;
     const B = this.bones = {}; for (const n of BOT) { B[n] = new THREE.Bone(); B[n].name = n; } const root = this.root = new THREE.Group(); root.userData.robot = true; scene.add(root); for (const n of ['heup', 'armL', 'armR', 'onderL', 'onderR', 'handL', 'handR', 'beenL', 'beenR', 'scheenL', 'scheenR', 'voetL', 'voetR']) root.add(B[n]); B.heup.add(B.romp); B.romp.add(B.nek); B.nek.add(B.kop); for (const n of ['b0', 'b1', 'b2', 'b3', 'b4', 'b5', 'tong']) B.kop.add(B[n]); BLAD.forEach((q, i) => B['b' + i].position.set(q.x, q.y - 1.86, q.z)); B.tong.position.set(0, .05, .1); B.heup.position.y = HEUP; B.nek.position.set(0, .66, 0); B.kop.position.set(0, .2, 0);

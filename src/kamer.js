@@ -2,9 +2,12 @@
 // en de anderen zijn rechtstreeks met die computer verbonden (WebRTC). Alleen om elkaar te vinden wordt even
 // een openbare 'telefooncentrale' gebruikt (PeerServer); daar gaat enkel de kamercode over, geen naam of spelgegevens.
 import { Wereld } from './spelwereld.js';
+import { DOORGEEF } from './doorgeef.js';
 
 const CENTRALE = 'wss://0.peerjs.com/peerjs', VOOR = 'huis-spel-r1-', LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LANG = 5, BROK = 15000;
-const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] };
+// rechtstreeks als het kan; anders via de doorgeefserver, over udp en over tcp (sommige netwerken laten maar één van de twee door)
+const turn = DOORGEEF.adres.trim().replace(/^turns?:/, '').replace(/\?.*$/, '');
+const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, ...(turn ? [{ urls: ['turn:' + turn, 'turn:' + turn + '?transport=tcp'], username: DOORGEEF.naam.trim(), credential: DOORGEEF.wachtwoord.trim() }] : [])] };
 const willekeurig = (n, L) => Array.from(crypto.getRandomValues(new Uint32Array(n)), x => L[x % L.length]).join('');
 export const maakCode = () => willekeurig(LANG, LETTERS);
 export const netteCode = s => String(s || '').toUpperCase().replace(/O/g, '0').replace(/[^A-Z0-9]/g, '').slice(0, LANG);

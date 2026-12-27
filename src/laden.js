@@ -22,6 +22,6 @@ export function laadscherm(mobiel) {
       const s = STAP[t]; $('msg').textContent = s ? s[3] : t; if (s) zet(s[0], s[1], s[2]);
     },
     klaar() { clearInterval(klok); clearInterval(loopt); zet(1, 1, .3); $('load').classList.add('klaar'); },
-    fout(t) { clearInterval(klok); clearInterval(loopt); $('msg').textContent = t; $('load').classList.add('fout'); },
+    fout(t) { clearInterval(klok); clearInterval(loopt); $('msg').textContent = t || 'Het laden is niet gelukt. Kijk je internet na en probeer het opnieuw.'; $('load').classList.add('fout'); const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Opnieuw proberen'; b.style.cssText = 'display:block;margin:1rem auto 0;pointer-events:auto'; b.onclick = () => location.reload(); $('msg').append(b); },
   };
 }
