@@ -43,7 +43,7 @@ class Wie { // iemand of iets in een flard
     return dt => { let over = snel * dt; this.snel = snel; this.stil = stil; while (over > 0 && i < P.length) { const q = P[Math.min(P.length - 1, i)], dx = q.x - this.pos.x, dz = q.z - this.pos.z, d = Math.hypot(dx, dz); if (d > .02) this.doelYaw = Math.atan2(dx * this.voor, dz * this.voor); if (d <= over) { this.pos.x = q.x; this.pos.z = q.z; over -= d; i++; } else { this.pos.x += dx / d * over; this.pos.z += dz / d * over; over = 0; } } const h = floorAt(this.pos.x, this.pos.z, this.pos.y, .75); if (h !== null) this.pos.y = naar(this.pos.y, h, dt, 18); return i >= P.length; };
   }
   draai(x, z) { this.doelYaw = Math.atan2((x - this.pos.x) * this.voor, (z - this.pos.z) * this.voor); return .35; }
-  stap(dt) { const o = this.oud ??= this.pos.clone(), v = Math.hypot(this.pos.x - o.x, this.pos.z - o.z) / Math.max(dt, .001); o.copy(this.pos); this.v = naar(this.v, Math.min(5, v), dt, 14); this.gang = naar(this.gang, Math.min(1, v / 1.2), dt, 8); this.yaw += hoek(this.doelYaw - this.yaw) * (1 - Math.exp(-dt * 9)); const F = this.F, f = F.bevroren && this === F.N ? .5 + Math.sin(F.t * 2.1) * .07 + (R() < .05 ? -.16 : 0) : this.er * (.93 + Math.sin(F.t * 1.7) * .03 - (R() < .02 ? .3 : 0)); this.u.er.value = naar(this.u.er.value, f, dt, F.bevroren ? 9 : 2.6); this.u.gl.value = .42 / F.expo * (F.bevroren ? 1.5 : 1); if (this.weg_ && this.u.er.value < .03) this.root.visible = false; }
+  stap(dt) { const o = this.oud ??= this.pos.clone(), v = Math.hypot(this.pos.x - o.x, this.pos.z - o.z) / Math.max(dt, .001); o.copy(this.pos); this.v = naar(this.v, Math.min(5, v), dt, 14); this.gang = naar(this.gang, Math.min(1, v / 1.2), dt, 8); this.yaw += hoek(this.doelYaw - this.yaw) * (1 - Math.exp(-dt * 9)); const F = this.F, f = F.echt ? this.er * 2.6 : F.bevroren && this === F.N ? .5 + Math.sin(F.t * 2.1) * .07 + (R() < .05 ? -.16 : 0) : this.er * (.93 + Math.sin(F.t * 1.7) * .03 - (R() < .02 ? .3 : 0)); this.u.er.value = naar(this.u.er.value, f, dt, F.bevroren ? 9 : 2.6); this.u.gl.value = F.echt ? 0 : .42 / F.expo * (F.bevroren ? 1.5 : 1); if (this.weg_ && this.u.er.value < .03) this.root.visible = false; }
   verdwijn() { this.er = 0; this.weg_ = true; return .9; }
 }
 
@@ -65,7 +65,7 @@ export class RobotVroeger extends Wie {
     this.hurk = naar(this.hurk, this.hurkt, dt, 7); this.pitch = naar(this.pitch, this.kijkP, dt, 6); this.kopYaw = naar(this.kopYaw, this.omkijk, dt, 7); this.lijfYaw += hoek(this.yaw - this.lijfYaw) * (1 - Math.exp(-dt * 12)); const h = typeof this.hand === 'function' ? this.hand() : this.hand;
     // de mond gaat open op elke klinker
     let mond = 0; if (this.praat_) { this.praatT += dt; for (const [a, d] of this.praat_.L) if (this.praatT > a && this.praatT < a + d) mond = .75; if (this.praatT > this.praat_.duur) this.praat_ = null; } this.r.praat = this.mond ?? mond;
-    this.r.pose(dt, { pos: this.pos, bodyYaw: this.lijfYaw, yaw: this.lijfYaw + this.kopYaw, pitch: this.pitch, crouch: this.hurk, zitT: 0, zitLijf: this.pos.y, phase: this.fase, gait: this.gang, hand: h, handB: this.breed ?? .07, dood: this.D }); this.licht();
+    this.r.pose(dt, { pos: this.pos, bodyYaw: this.lijfYaw, yaw: this.lijfYaw + this.kopYaw, pitch: this.pitch, crouch: this.hurk, zitT: this.zit ? 1 : 0, zitLijf: this.pos.y + (this.zit || 0), phase: this.fase, gait: this.gang, hand: h, handB: this.breed ?? .07, dood: this.D }); this.licht();
   }
   weg() { this.r.weg(); }
 }
@@ -79,7 +79,7 @@ class WezenVroeger extends Wie {
 
 export class Flard {
   constructor(v, def) {
-    Object.assign(this, { v, def, t: 0, ft: { value: 0 }, bevroren: true, bezig: false, klaar: false, W: [], D: [], wacht: 0 }); const [k, x, z, graden] = def.start, P = v.mis.zoek(k, x, z, .3) || { x, z, h: ROOMS[k].y }; this.y = ROOMS[k].y; this.kamer = k;
+    Object.assign(this, { v, def, t: 0, ft: { value: 0 }, bevroren: true, bezig: false, klaar: false, W: [], D: [], wacht: 0 }); const [k, x, z, graden] = def.start, P = v.mis.zoek(k, x, z, .3) || { x, z, h: ROOMS[k].y }; this.y = ROOMS[k].y; this.kamer = k; if (def.echt) { /* een podium: spelers zonder eigen draaiboek, de regisseur stuurt ze */ this.echt = true; this.bevroren = false; return; }
     this.N = this.noor(P.x, P.z, graden); def.houding?.(this.N, this); if (def.eenArm) this.N.armWeg();
     this.plek = V(P.x, P.h + 1.05, P.z); this.punt = v.pnt.voeg({ p: this.plek, r: .5, max: 2.5, tekst: () => ['E', 'Noor aanraken'], druk: () => this.begin() });
   }
@@ -111,11 +111,11 @@ export class Flard {
     if (this.deur) { const m = this.deur; m.scale.x = naar(m.scale.x, m.open ? 1 : .02, dt, m.open ? 2.2 : 14); m.position.x = 6.6 - m.scale.x / 2; m.material.opacity = klem(m.scale.x * 3 - .1, 0, 1) * .96; m.material.color.setScalar(Math.min(1.6, 1.1 / this.expo)); }
     for (const q of this.los || []) q.G.pose(dt, q.g, this.v.camera);
     for (const w of this.W) { w.stap(dt); if (w.root.visible) { w.beeld(dt); if (w === this.groei) { w.root.scale.set(1, this.gr, 1); w.root.updateMatrixWorld(true); } } }
-    for (const m of this.D) { const p = m.waar?.(); if (p) { m.mesh.position.copy(p.p || p); if (p.q) m.mesh.quaternion.copy(p.q); } m.u.er.value = naar(m.u.er.value, this.bevroren ? .5 : m.er, dt, 3); m.u.gl.value = .42 / this.expo; m.mesh.visible = m.u.er.value > .03; m.licht(m.mesh.position.x, m.mesh.position.y + .1, m.mesh.position.z); }
+    for (const m of this.D) { const p = m.waar?.(); if (p) { m.mesh.position.copy(p.p || p); if (p.q) m.mesh.quaternion.copy(p.q); } m.u.er.value = naar(m.u.er.value, this.bevroren ? .5 : this.echt ? m.er * 2.6 : m.er, dt, 3); m.u.gl.value = this.echt ? 0 : .42 / this.expo; m.mesh.visible = m.u.er.value > .03; m.licht(m.mesh.position.x, m.mesh.position.y + .1, m.mesh.position.z); }
     if (this.na !== undefined && (this.na -= dt) < 0) this.klaar = true;
   }
   uit() { this.extra = null; for (const q of this.los || []) q.g.st = 2; for (const w of this.W) w.verdwijn(); for (const m of this.D) m.er = 0; document.body.classList.remove('flard'); this.na = 1.1; }
-  weg() { this.v.pnt.weg(this.punt); this.extra = null; for (const q of this.los || []) q.G.weg(); this.los = []; if (this.deur) { this.deur.removeFromParent(); this.deur.geometry.dispose(); this.deur.material.map.dispose(); this.deur.material.dispose(); this.deur = null; } for (const w of this.W) w.weg(); for (const m of this.D) { m.weg(); m.mesh.geometry.dispose(); m.mat.dispose(); } this.W = []; this.D = []; this.bezig = false; document.body.classList.remove('flard'); }
+  weg() { if (this.punt) this.v.pnt.weg(this.punt); this.extra = null; for (const q of this.los || []) q.G.weg(); this.los = []; if (this.deur) { this.deur.removeFromParent(); this.deur.geometry.dispose(); this.deur.material.map.dispose(); this.deur.material.dispose(); this.deur = null; } for (const w of this.W) w.weg(); for (const m of this.D) { m.weg(); m.mesh.geometry.dispose(); m.mat.dispose(); } this.W = []; this.D = []; this.bezig = false; document.body.classList.remove('flard'); }
 }
 // meer dingen tegelijk: klaar als alles klaar is
-function samen(L) { const S = L.map(x => typeof x === 'function' ? { f: x } : { s: x }); return dt => { let k = true; for (const q of S) { if (q.af) continue; if (q.f ? q.f(dt) : (q.s -= dt) <= 0) q.af = true; else k = false; } return k; }; }
+export function samen(L) { const S = L.map(x => typeof x === 'function' ? { f: x } : { s: x }); return dt => { let k = true; for (const q of S) { if (q.af) continue; if (q.f ? q.f(dt) : (q.s -= dt) <= 0) q.af = true; else k = false; } return k; }; }

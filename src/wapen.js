@@ -138,7 +138,7 @@ export class Wapens {
   // ---- elk beeld ----
   update(dt) {
     this.t += dt; this.klaar -= dt; this.wissel = Math.max(0, this.wissel - dt * 3.5); const c = this.camera, P = this.player, w = WAPENS[this.keus], m = this.hand[this.keus];
-    for (const [i, h] of this.hand.entries()) h.mesh.visible = i === this.keus && this.vrij.has(i) && !P.neer && !P.toeschouwer && !this.spel.vast && !P.zit;
+    for (const [i, h] of this.hand.entries()) h.mesh.visible = i === this.keus && this.vrij.has(i) && !document.body.classList.contains('toen') && !P.neer && !P.toeschouwer && !this.spel.vast && !P.zit;
     this.berg?.update(dt); for (const k of this.pk.values()) { const D = k.plek.lade; if (D && D.t !== k.laT) { k.laT = D.t; k.model.mesh.matrix.multiplyMatrices(D.M, k.plek.M); k.model.mesh.updateMatrixWorld(true); k.p.copy(k.p0).applyMatrix4(D.M); } } // in een lade schuift het wapen mee
     for (const k of this.pk.values()) if (k.zicht && (k.glans -= dt) < 0) { k.glans = .35 + Math.random() * .4; if (k.p.distanceTo(c.position) < 12) this.fx.vonken(V(k.p.x + (Math.random() - .5) * .4, k.p.y + .08, k.p.z + (Math.random() - .5) * .4), 2, { kleur: [1.8, 1.3, .55], snel: .22, leven: 1.6, grootte: .008, zwaar: -.05 }); }
     this.kaartjes();
